@@ -1,0 +1,89 @@
+import 'server-only';
+import { QueryBuilder } from 'query-builder-prisma';
+import { prisma, type Prisma } from '@/server/db';
+import { pickSort, type PageMeta } from '@/server/http/contract';
+import type { JobListQuery } from './jobs.schema';
+import type { JobKindValue } from './jobs.schema';
+
+export const jobSelect = {
+  id: true,
+  listId: true,
+  kind: true,
+  status: true,
+  priority: true,
+  runAt: true,
+  attempts: true,
+  maxAttempts: true,
+  sitesTotal: true,
+  sitesDone: true,
+  emailsFound: true,
+  error: true,
+  summary: true,
+  startedAt: true,
+  finishedAt: true,
+  createdAt: true,
+  list: { select: { name: true, category: { select: { name: true } } } },
+} as const;
+
+const SORTABLE = ['createdAt', 'priority', 'status', 'startedAt'] as const;
+
+export type JobRow = Prisma.ScrapeJobGetPayload<{ select: typeof jobSelect }>;
+type JobPage = { data: JobRow[]; meta: PageMeta };
+
+export const jobsRepository = {
+  /** query-builder-prisma types nested selects structurally as `unknown`; the rows are exactly JobRow. */
+  list: (q: JobListQuery): Promise<JobPage> =>
+    new QueryBuilder(prisma.scrapeJob, { dialect: 'postgresql' })
+      .filter({ status: q.status, listId: q.listId })
+      .where(q.q ? { list: { name: { contains: q.q, mode: 'insensitive' } } } : {})
+      .sortBy({ sortBy: pickSort(q.sort, SORTABLE, 'createdAt'), sortOrder: q.order })
+      .paginate({ page: q.page, limit: q.limit })
+      .select(jobSelect)
+      .executeWithMeta() as Promise<JobPage>,
+
+  findById: (id: number) => prisma.scrapeJob.findUnique({ where: { id }, select: jobSelect }),
+
+  /** Queues a job and marks its list QUEUED, in one transaction. The partial unique index refuses a second active job. */
+  create: (data: {
+    listId: number;
+    kind: JobKindValue;
+    priority: number;
+    runAt?: Date;
+    options?: Prisma.InputJsonValue;
+    createdBy: string;
+  }) =>
+    prisma.$transaction(async (tx) => {
+      const job = await tx.scrapeJob.create({
+        data: { ...data, runAt: data.runAt ?? new Date() },
+        select: jobSelect,
+      });
+      await tx.list.update({ where: { id: data.listId }, data: { status: 'QUEUED' } });
+      return job;
+    }),
+
+  /** Cancels a queued or running job; returns the list id, or null when it had already ended. */
+  async cancel(id: number): Promise<{ listId: number; wasRunning: boolean } | null> {
+    return prisma.$transaction(async (tx) => {
+      const job = await tx.scrapeJob.findUnique({ where: { id }, select: { listId: true, status: true } });
+      if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING')) return null;
+      await tx.scrapeJob.update({
+        where: { id },
+        data: { status: 'CANCELLED', finishedAt: new Date(), lockedBy: null },
+      });
+      const list = await tx.list.findUniqueOrThrow({ where: { id: job.listId }, select: { summary: true } });
+      await tx.list.update({ where: { id: job.listId }, data: { status: list.summary ? 'DONE' : 'IDLE' } });
+      return { listId: job.listId, wasRunning: job.status === 'RUNNING' };
+    });
+  },
+
+  setPriority: (id: number, priority: number) =>
+    prisma.scrapeJob.updateMany({ where: { id, status: 'QUEUED' }, data: { priority } }),
+
+  activeForList: (listId: number) =>
+    prisma.scrapeJob.findFirst({
+      where: { listId, status: { in: ['QUEUED', 'RUNNING'] } },
+      select: { id: true },
+    }),
+
+  counts: () => prisma.scrapeJob.groupBy({ by: ['status'], _count: { _all: true } }),
+};

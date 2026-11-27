@@ -1,0 +1,34 @@
+import type { JobKindValue } from './jobs.schema';
+
+export type JobStatusValue = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+
+export interface JobDto {
+  id: number;
+  listId: number;
+  listName: string;
+  categoryName: string;
+  kind: JobKindValue;
+  status: JobStatusValue;
+  priority: number;
+  runAt: string;
+  attempts: number;
+  maxAttempts: number;
+  sitesTotal: number;
+  sitesDone: number;
+  emailsFound: number;
+  error: string | null;
+  summaryText: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export const JOB_KIND_LABEL: Record<JobKindValue, string> = {
+  SCRAPE: 'Scrape',
+  NEW_ONLY: 'New sites only',
+  RETRY_FAILED: 'Retry failed',
+  RETRY_RATE_LIMITED: 'Retry rate-limited',
+  RETRY_BUDGET: 'Continue out-of-time',
+  RETRY_CAPPED: 'Continue capped',
+  REBUILD: 'Rebuild output',
+};

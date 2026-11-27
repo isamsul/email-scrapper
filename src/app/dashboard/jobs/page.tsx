@@ -1,0 +1,76 @@
+import { cn } from 'cn';
+import { Briefcase } from 'lucide-react';
+import type { Metadata, Route } from 'next';
+import Link from 'next/link';
+import { PageHeader } from '@/components/layout/page-header';
+import { LiveRefresh } from '@/components/shared/live-refresh';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Pagination } from '@/components/ui/pagination';
+import { flatParams, hrefWith, type SearchParams } from '@/lib/search-params';
+import { JobsTable } from '@/modules/jobs/components/jobs-table';
+import { getJobCounts, getJobs } from '@/modules/jobs/jobs.queries';
+
+export const metadata: Metadata = { title: 'Jobs' };
+
+const FILTERS = [
+  { value: undefined, label: 'All' },
+  { value: 'RUNNING', label: 'Running' },
+  { value: 'QUEUED', label: 'Queued' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'FAILED', label: 'Failed' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+] as const;
+
+export default async function JobsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = flatParams(await searchParams);
+  const [{ data: jobs, meta }, { data: counts }] = await Promise.all([
+    getJobs({ ...sp, limit: '25' }),
+    getJobCounts(),
+  ]);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  return (
+    <>
+      <LiveRefresh />
+      <PageHeader
+        title="Jobs"
+        description="The scrape queue. Lists run one at a time by default (Scraper config: lists in parallel); a stopped worker's job is resumed by another."
+      />
+      <Card>
+        <nav aria-label="Filter jobs by status" className="flex flex-wrap gap-2 border-b px-5 py-3">
+          {FILTERS.map((f) => {
+            const active = sp.status === f.value || (!sp.status && !f.value);
+            const n = f.value ? (counts[f.value] ?? 0) : total;
+            return (
+              <Link
+                key={f.label}
+                href={hrefWith('/dashboard/jobs', {}, { status: f.value }) as Route}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+                  active
+                    ? 'border-primary bg-info-soft text-primary'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                {f.label} <span className="tabular">{n}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        {jobs.length ? <JobsTable jobs={jobs} /> : <EmptyState icon={Briefcase} title="No jobs here" />}
+        {meta && meta.total !== null && (
+          <div className="border-t px-5 py-3">
+            <Pagination
+              page={meta.page}
+              totalPage={meta.totalPage ?? 1}
+              total={meta.total}
+              limit={meta.limit}
+              href={(p) => hrefWith('/dashboard/jobs', sp, { page: p })}
+            />
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

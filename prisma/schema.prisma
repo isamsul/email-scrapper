@@ -1,208 +1,234 @@
-// The scraper's database: pages, site results and run history. See docs/db-schema.md.
+// The email scraper's database. Design and storage decisions: architecture.md, "Database".
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
-  moduleFormat        = "esm"
-  importFileExtension = "js"
   runtime             = "nodejs"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
-enum PageMode {
-  http // fetched with plain HTTP
-  browser // rendered by Chromium (never stands in for http)
+enum Role {
+  ADMIN
+  USER
+}
+
+enum ListStatus {
+  IDLE
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum SiteState {
+  PENDING
+  DONE
+  FAILED
+}
+
+enum JobKind {
+  SCRAPE // every site not stored yet (a fresh re-scrape resets the list first)
+  NEW_ONLY // sites added to the list since its last scrape
+  RETRY_FAILED // re-crawl sites that failed with no emails
+  RETRY_RATE_LIMITED // fetch only the pages servers refused with 429/503
+  RETRY_BUDGET // continue sites that ran out of time from their saved queue
+  RETRY_CAPPED // continue sites that stopped at the page cap
+  REBUILD // rebuild the output rows from the stored results, no network
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String
+  passwordHash   String    @map("password_hash")
+  role           Role      @default(USER)
+  active         Boolean   @default(true)
+  sessionVersion Int       @default(1) @map("session_version") // bumped to sign the user out everywhere
+  lastLoginAt    DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lists List[]
+
+  @@map("users")
 }
 
 model Category {
-  id    Int    @id @default(autoincrement())
-  name  String @unique
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
   lists List[]
 
   @@map("categories")
 }
 
 model List {
-  id         Int      @id @default(autoincrement())
-  categoryId Int      @map("category_id")
+  id         Int        @id @default(autoincrement())
+  categoryId Int        @map("category_id")
   name       String
-  createdAt  DateTime @default(now()) @map("created_at")
+  sourceFile String     @map("source_file")
+  siteCount  Int        @default(0) @map("site_count")
+  emailCount Int        @default(0) @map("email_count")
+  status     ListStatus @default(IDLE)
+  summary    Json? // counts and failure reasons of the last finished job
+  createdBy  String?    @map("created_by")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  results  SiteResult[]
-  runs     ListRun[]
-  outputs  OutputRun[]
-  pages    Page[]
-  lock     ListLock?
+  category Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  creator  User?       @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  sites    ListSite[]
+  emails   ListEmail[]
+  jobs     ScrapeJob[]
 
   @@unique([categoryId, name])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
   @@map("lists")
 }
 
-model Run {
-  id         String    @id // the run id (8 hex chars); `legacy` for history imported from the old logs
-  pid        Int?
-  argv       Json?
-  options    Json?
-  node       String?
-  startedAt  DateTime  @map("started_at")
-  endedAt    DateTime? @map("ended_at")
-  durationMs Int?      @map("duration_ms")
-  failedFiles Int?     @map("failed_files")
+/// One input website of a list and, once scraped, its result (the engine's SiteResult as columns).
+model ListSite {
+  id           Int       @id @default(autoincrement())
+  listId       Int       @map("list_id")
+  position     Int // its row in the input file: outputs keep the input order
+  url          String
+  siteKey      String    @map("site_key") // host + path + query: the input dedupe key
+  inputName    String?   @map("input_name")
+  state        SiteState @default(PENDING)
+  jobId        Int?      @map("job_id") // the job that wrote the result
+  finalUrl     String?   @map("final_url")
+  business     String?
+  pages        Int       @default(0)
+  reused       Int?
+  usedBrowser  Boolean   @default(false) @map("used_browser")
+  rateLimited  Int?      @map("rate_limited")
+  budgetQueued Int?      @map("budget_queued")
+  capQueued    Int?      @map("cap_queued")
+  error        String?
+  errorDetail  String?   @map("error_detail")
+  emailCount   Int       @default(0) @map("email_count")
+  /// compact tuples [email, name, link, pageTitle, source, nameFrom], read whole
+  emails       Json?
+  /// zstd JSON of the engine's ResumeState: only for crawls that stopped short
+  resume       Bytes?
+  scrapedAt    DateTime? @map("scraped_at") @db.Timestamptz(3)
 
-  listRuns ListRun[]
-  outputs  OutputRun[]
-
-  @@map("runs")
-}
-
-// One processing of a list by a run (list.start / list.end). The list is interrupted when its latest ListRun has no endedAt.
-model ListRun {
-  id         Int       @id @default(autoincrement())
-  runId      String    @map("run_id")
-  listId     Int       @map("list_id")
-  generation Int
-  mode       String?
-  sites      Int?
-  resumed    Boolean   @default(false)
-  fresh      Boolean   @default(false)
-  startedAt  DateTime  @map("started_at")
-  endedAt    DateTime? @map("ended_at")
-  status     String?
-  endMode    String?   @map("end_mode")
-  durationMs Int?      @map("duration_ms")
-  csv        String?
-  counts     Json?
-  reasons    Json?
-  summary    String? // the human summary block
-  legacy     Boolean   @default(false)
-
-  run  Run  @relation(fields: [runId], references: [id], onDelete: Cascade)
   list List @relation(fields: [listId], references: [id], onDelete: Cascade)
 
-  @@index([listId, startedAt])
-  @@index([runId])
-  @@map("list_runs")
+  @@unique([listId, siteKey])
+  @@index([listId, state])
+  @@index([listId, position])
+  @@map("list_sites")
 }
 
-// filter.end and unique.end events.
-model OutputRun {
-  id           Int      @id @default(autoincrement())
-  runId        String   @map("run_id")
-  kind         String // 'filter' | 'unique'
-  listId       Int?     @map("list_id")
-  categoryName String?  @map("category_name")
-  label        String?
-  csv          String?
-  stats        Json?
-  summary      String?
-  createdAt    DateTime @map("created_at")
+/// The output rows of a list (what its CSV holds), rebuilt from list_sites with the current naming rules.
+model ListEmail {
+  listId   Int    @map("list_id")
+  position Int
+  email    String
+  name     String
+  website  String
+  link     String
 
-  run  Run   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  list List? @relation(fields: [listId], references: [id], onDelete: SetNull)
+  list List @relation(fields: [listId], references: [id], onDelete: Cascade)
 
-  @@index([runId])
-  @@map("output_runs")
+  @@id([listId, position])
+  @@map("list_emails")
 }
 
-// Every fetched page, once, whatever the category. The newest copy of a (mode, pageKey) wins.
+/// The job queue: claimed with FOR UPDATE SKIP LOCKED, woken with NOTIFY scraper_jobs.
+model ScrapeJob {
+  id          Int       @id @default(autoincrement())
+  listId      Int       @map("list_id")
+  kind        JobKind
+  status      JobStatus @default(QUEUED)
+  priority    Int       @default(0)
+  runAt       DateTime  @default(now()) @map("run_at") @db.Timestamptz(3)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3) @map("max_attempts")
+  lockedBy    String?   @map("locked_by")
+  heartbeatAt DateTime? @map("heartbeat_at") @db.Timestamptz(3)
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(3)
+  options     Json? // the config snapshot the job runs with
+  sitesTotal  Int       @default(0) @map("sites_total")
+  sitesDone   Int       @default(0) @map("sites_done")
+  emailsFound Int       @default(0) @map("emails_found")
+  summary     Json?
+  error       String?
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  list List @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, createdAt(sort: Desc)])
+  @@index([status, heartbeatAt])
+  @@index([createdAt(sort: Desc)])
+  @@map("scrape_jobs")
+}
+
+/// The page cache, shared by every list: a page is fetched once until it goes stale.
 model Page {
-  id           Int      @id @default(autoincrement())
-  mode         PageMode
-  pageKey      String   @map("page_key")
-  host         String
-  fetchedAt    DateTime @map("fetched_at")
-  gone         Boolean  @default(false) // a known 404/410
-  url          String?
+  key          Bytes    @id // 16 bytes of sha-256(mode + pageKey())
+  mode         Int      @db.SmallInt // 0 = http, 1 = browser
+  url          String
   title        String?
   etag         String?
   lastModified String?  @map("last_modified")
   emails       Json?
-  links        Bytes? // zstd-compressed JSON array of crawlable links
-  listId       Int?     @map("list_id")
-  site         String?
-  runId        String?  @map("run_id")
+  links        Bytes? // zstd JSON array of crawlable links
+  gone         Boolean  @default(false) // a known 404/410
+  fetchedAt    DateTime @map("fetched_at") @db.Timestamptz(3)
 
-  list List? @relation(fields: [listId], references: [id], onDelete: SetNull)
-
-  @@unique([mode, pageKey])
-  @@index([host])
-  @@index([listId])
   @@map("pages")
 }
 
-// The result of one site in one generation of one list.
-model SiteResult {
-  id            Int      @id @default(autoincrement())
-  listId        Int      @map("list_id")
-  generation    Int
-  site          String
-  run           String
-  writtenAt     DateTime @map("written_at")
-  schemaVersion Int?     @map("schema_version")
-  finalUrl      String   @map("final_url")
-  business      String
-  pages         Int
-  reused        Int?
-  usedBrowser   Boolean  @map("used_browser")
-  rateLimited   Int?     @map("rate_limited")
-  budgetQueued  Int?     @map("budget_queued")
-  capQueued     Int?     @map("cap_queued")
-  error         String?
-  errorDetail   String?  @map("error_detail")
-  emailCount    Int      @default(0) @map("email_count")
-  resume        Bytes? // zstd-compressed JSON of ResumeState
-  extra         Json? // any SiteResult field this schema has no column for (old rows)
+/// The global scraper configuration: one row (id = 1). `version` guards against lost updates.
+model ScraperConfig {
+  id              Int      @id @default(1)
+  quick           Boolean  @default(false)
+  maxPages        Int      @default(0) @map("max_pages")
+  browserPages    Int      @default(60) @map("browser_pages")
+  maxDepth        Int      @default(0) @map("max_depth")
+  budgetMinutes   Int      @default(20) @map("budget_minutes")
+  concurrency     Int      @default(6)
+  pageConcurrency Int      @default(3) @map("page_concurrency")
+  hostConcurrency Int      @default(3) @map("host_concurrency")
+  browserPool     Int      @default(2) @map("browser_pool")
+  parallelLists   Int      @default(1) @map("parallel_lists")
+  revalidateDays  Int      @default(30) @map("revalidate_days")
+  pageTtlDays     Int      @default(90) @map("page_ttl_days")
+  checkMx         Boolean  @default(false) @map("check_mx")
+  ignoreRobotDisallow Boolean @default(false) @map("ignore_robot_disallow") // the owner's --ignore-robot-disallow
+  version         Int      @default(1)
+  updatedBy       String?  @map("updated_by")
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  list   List         @relation(fields: [listId], references: [id], onDelete: Cascade)
-  emails SiteEmail[]
-
-  @@unique([listId, generation, site])
-  @@index([listId, generation])
-  @@index([error])
-  @@map("site_results")
+  @@map("scraper_config")
 }
 
-model SiteEmail {
-  siteResultId Int     @map("site_result_id")
-  position     Int
-  email        String
-  name         String?
-  link         String
-  pageTitle    String? @map("page_title")
-  source       String?
-  nameFrom     String? @map("name_from")
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  actorId   String?  @map("actor_id")
+  action    String
+  target    String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  siteResult SiteResult @relation(fields: [siteResultId], references: [id], onDelete: Cascade)
-
-  @@id([siteResultId, position])
-  @@index([email])
-  @@map("site_emails")
-}
-
-// Stops two runs processing one list at once (replaces the PID files).
-model ListLock {
-  listId     Int      @id @map("list_id")
-  runId      String   @map("run_id")
-  pid        Int
-  hostname   String
-  acquiredAt DateTime @map("acquired_at")
-
-  list List @relation(fields: [listId], references: [id], onDelete: Cascade)
-
-  @@map("list_locks")
-}
-
-// Which JSONL files were imported, and how far (resumable import).
-model ImportSource {
-  path       String    @id
-  size       BigInt
-  mtimeMs    BigInt    @map("mtime_ms")
-  offset     BigInt    @default(0)
-  rows       Int       @default(0)
-  finishedAt DateTime? @map("finished_at")
-
-  @@map("import_sources")
+  @@index([actorId])
+  @@map("audit_logs")
 }

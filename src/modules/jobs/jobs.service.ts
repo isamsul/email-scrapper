@@ -1,0 +1,116 @@
+import 'server-only';
+import { auditService } from '@/modules/audit';
+import { CHANNELS, notify } from '@/modules/scraper/queue/channels';
+import type { SessionUser } from '@/modules/users/users.types';
+import { AppError } from '@/server/errors';
+import type { PageMeta, Paginated } from '@/server/http/contract';
+import { jobsRepository } from './jobs.repository';
+import type { EnqueueJobInput, JobListQuery } from './jobs.schema';
+import type { JobDto } from './jobs.types';
+
+type Row = NonNullable<Awaited<ReturnType<typeof jobsRepository.findById>>>;
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+export function toJobDto(j: Row): JobDto {
+  const summary = j.summary as { text?: string } | null;
+  return {
+    id: j.id,
+    listId: j.listId,
+    listName: j.list.name,
+    categoryName: j.list.category.name,
+    kind: j.kind,
+    status: j.status,
+    priority: j.priority,
+    runAt: j.runAt.toISOString(),
+    attempts: j.attempts,
+    maxAttempts: j.maxAttempts,
+    sitesTotal: j.sitesTotal,
+    sitesDone: j.sitesDone,
+    emailsFound: j.emailsFound,
+    error: j.error,
+    summaryText: summary?.text ?? null,
+    startedAt: iso(j.startedAt),
+    finishedAt: iso(j.finishedAt),
+    createdAt: j.createdAt.toISOString(),
+  };
+}
+
+export const jobsService = {
+  async list(q: JobListQuery): Promise<Paginated<JobDto>> {
+    const { data, meta } = await jobsRepository.list(q);
+    return { items: data.map(toJobDto), meta: meta as PageMeta };
+  },
+
+  async get(id: number): Promise<JobDto> {
+    const j = await jobsRepository.findById(id);
+    if (!j) throw AppError.notFound('Job');
+    return toJobDto(j);
+  },
+
+  /** Queues a job for a list and rings the workers' doorbell. One active job per list. */
+  async enqueue(input: EnqueueJobInput, actor: SessionUser, ip: string): Promise<JobDto> {
+    try {
+      const job = await jobsRepository.create({
+        listId: input.listId,
+        kind: input.kind,
+        priority: input.priority,
+        runAt: input.runAt,
+        options: input.rescrape ? { fresh: true } : {},
+        createdBy: actor.id,
+      });
+      await auditService.record({
+        actorId: actor.id,
+        action: 'job.enqueue',
+        target: `list:${input.listId}`,
+        meta: { jobId: job.id, kind: input.kind },
+        ip,
+      });
+      await notify(CHANNELS.jobs, { jobId: job.id });
+      await notify(CHANNELS.events, { listId: input.listId, jobId: job.id });
+      return toJobDto(job);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002')
+        throw AppError.conflict('This list already has a job queued or running.');
+      throw err;
+    }
+  },
+
+  async cancel(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
+    const res = await jobsRepository.cancel(id);
+    if (!res) throw AppError.conflict('This job has already finished.');
+    if (res.wasRunning) await notify(CHANNELS.control, { cancel: id });
+    await notify(CHANNELS.events, { listId: res.listId, jobId: id });
+    await auditService.record({ actorId: actor.id, action: 'job.cancel', target: `job:${id}`, ip });
+    return this.get(id);
+  },
+
+  /** Runs a failed or cancelled job again as a new job of the same kind. */
+  async requeue(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
+    const j = await this.get(id);
+    if (j.status !== 'FAILED' && j.status !== 'CANCELLED')
+      throw AppError.conflict('Only failed or cancelled jobs can run again.');
+    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape: false }, actor, ip);
+  },
+
+  async setPriority(id: number, priority: number, actor: SessionUser, ip: string): Promise<JobDto> {
+    const res = await jobsRepository.setPriority(id, priority);
+    if (!res.count) throw AppError.conflict('Only queued jobs can change priority.');
+    await auditService.record({
+      actorId: actor.id,
+      action: 'job.update',
+      target: `job:${id}`,
+      meta: { priority },
+      ip,
+    });
+    return this.get(id);
+  },
+
+  async activeJobId(listId: number): Promise<number | null> {
+    return (await jobsRepository.activeForList(listId))?.id ?? null;
+  },
+
+  async counts(): Promise<Record<string, number>> {
+    return Object.fromEntries((await jobsRepository.counts()).map((c) => [c.status, c._count._all]));
+  },
+};

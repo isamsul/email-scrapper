@@ -1,0 +1,67 @@
+# Gaps and differences from the plan
+
+Status of the implementation against [implementation-plan.md](implementation-plan.md), written after the first
+end-to-end test (2026-11-27/28). "Verified" means it was run and observed, not only typechecked.
+
+## 1. What was verified end to end
+
+- `pnpm typecheck`, `pnpm lint` (layer rules, no `any`, function ≤ 150 lines, component ≤ 200 lines), `pnpm format:check` and `pnpm build` pass; the build also passes with no `.env` present.
+- Sign-in with the seeded admin (email and password from `.env`); unauthenticated API calls give 401 envelopes, `/dashboard` redirects to `/login`, cross-site writes give 403.
+- Role checks: a regular user gets 403 on admin APIs, "Admins only" on Users and System health, and a read-only config page. A deactivated user cannot sign in, and an open session ends at the next 5-minute re-check (API 401, dashboard redirect). An admin cannot demote themself.
+- Validation and errors: bad query → 422 with field errors; unknown id → 404; duplicate user email → 409; weak password → 422; `limit=1000` clamped to 100; second job for a busy list → 409; stale config save → 409.
+- Upload of two CSVs in one request, queued in alphabetical order, run one after another; `adhb.health.nz` → `robots-disallowed`, `lumino.co.nz` → 10 emails (CLI baseline 11) in about 90 s.
+- Worker: graceful SIGTERM puts the running job back in the queue with the attempt not counted and the finished sites kept; a hard `kill -9` was recovered by another worker's reaper after about 2 minutes and resumed from the sites already stored; cancel from the UI stops the running sites; "Run again" queues a new job; a config change reaches the worker.
+- Export streams a list, a whole category, unique, include/exclude suffixes and generic endings; the unique export of `pickleball-au` has 2,814 rows, the same as the CLI's own unique CSV.
+- SQLite import (read-only source): 198 lists, 81,830 sites, 856,357 stored emails → 197,547 output rows, 223 MB in PostgreSQL (the page cache is not imported).
+- Docker Compose: images build, `migrate` applies the migrations and seeds, web is healthy, one worker connects, a list scraped inside the container. Idle memory: worker 265 MB, web 100 MB, db 47 MB.
+- Lighthouse on the landing page: accessibility 100, best practices 100, SEO 100. Impeccable's page scan reported one advisory (font choice) and four paragraph-ending notes, which were fixed.
+
+## 2. Differences from the plan (decided while building)
+
+| Plan said                                                                                 | What was built                                                                                                                                                                                                                                            | Why                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_emails` with domain/tld columns, PK (list, email), indexes on email and (list, tld) | columns `name, email, website, link` only, PK `(list_id, position)`, no extra indexes                                                                                                                                                                     | exports stream a whole list in order and filter by suffix with the engine's own rules (`.gov` ≠ `.gov.au`), so the extra columns and indexes would only cost storage |
+| Unique export with SQL `DISTINCT ON (email)`                                              | an in-memory set of seen emails while streaming (about 80 MB per million rows)                                                                                                                                                                            | keeps the CLI's "first occurrence wins" order and its suffix rules in one place; recorded in architecture.md (ADR-005)                                               |
+| `lists.lastJobId`                                                                         | not added; the last summary is stored on the list (`summary`) and jobs link to lists                                                                                                                                                                      | not needed                                                                                                                                                           |
+| CSP with nonces                                                                           | static CSP without nonces, set in `proxy.ts`                                                                                                                                                                                                              | a nonce makes every page dynamic and loses the prerendered shell and the Lighthouse score (ADR-007)                                                                  |
+| security headers all in `next.config.ts`                                                  | static ones there; CSP, HSTS and `upgrade-insecure-requests` in `proxy.ts`                                                                                                                                                                                | they depend on whether `APP_URL` is https, and config headers are fixed at build time; HSTS on plain http had broken the login page in tests                         |
+| `proxy.ts` uses Auth.js `auth()`                                                          | `proxy.ts` verifies the session cookie with `getToken` only; Auth.js config split into `auth.config.ts` and `auth.ts`                                                                                                                                     | `auth()` pulled server-only code (database, argon2) into the proxy and crashed it                                                                                    |
+| "robots.txt always enforced, no ignore setting" (plan context)                            | the owner's `--ignore-robot-disallow` is an admin setting, off by default                                                                                                                                                                                 | the plan was wrong: AGENTS.md shows it is the owner's own flag                                                                                                       |
+| `updateTag()` after mutations, `use cache` where useful                                   | Server Actions call `refresh()`; no `use cache`; pages stream behind Suspense                                                                                                                                                                             | data is per-user and changes while jobs run, so there is nothing safe to cache on the server                                                                         |
+| Dropdown menu, `useActionToast`, `useDebouncedSearchParam` hooks                          | `<details>` menus, `ActionButton` + toast provider, search as plain GET forms                                                                                                                                                                             | works without JavaScript and needs less client code                                                                                                                  |
+| Worker memory limit 1.2 GB                                                                | 1,152 MB; Chromium sandbox disabled in the compose file by default (`SCRAPER_NO_SANDBOX=1`)                                                                                                                                                               | Docker's default seccomp profile blocked Chromium's sandbox; the container is the boundary (non-root, memory limit); documented in the README                        |
+| `AUTH_SECRET` always required                                                             | required by the web app only; the worker, seed and scripts run without it                                                                                                                                                                                 | the worker never signs sessions                                                                                                                                      |
+| Prisma client created at import                                                           | created on first use (`Proxy`)                                                                                                                                                                                                                            | `next build` imports routes without a database environment                                                                                                           |
+| Not in the plan, added                                                                    | priority arrows on queued jobs, `/dashboard/account` (password, sign out everywhere), `/dashboard/health`, `/api/v1/stats`, a "browser pages at once" setting, worker count from `pg_stat_activity`, Chromium installed on worker start (`ensureBrowser`) | needed by the pages and by the first test runs                                                                                                                       |
+
+## 3. Gaps (not done, not verified, or below target)
+
+**Targets missed**
+
+- **Lighthouse performance is not 100.** Landing page 72–81 and login 81 (measured while the machine was busy); the cost is total blocking time from the React/Next.js bundle. Login best practices is 96: Chrome logs a Content-Security-Policy "issue" that I could not reproduce in the console or with Playwright, so its cause is unknown.
+- No component tests (you said no tests); architecture.md's checklist still lists them for the future.
+
+**Not tested**
+
+- Login rate limit (429 after 5 failures); the Husky pre-commit hook on a real commit (commitlint was checked on sample messages); the live progress refresh visually (the data path works: events fire and pages re-render on navigation); "Retry rate-limited", "Continue out-of-time" and "Continue capped" jobs end to end; the scheduled start time; the pm2 config; the 2 GB limit under a heavy, many-site crawl.
+- The browser (JavaScript-site) phase inside Docker after the sandbox change: the test list's JavaScript site failed with `browser-error` before the change and was not re-run. It works on the host.
+- The ignore-robots setting was tested only as far as the retry selecting the disallowed site; the crawl was cancelled before it finished.
+
+**Known weaknesses**
+
+- The robots override is process-wide (as in the CLI); with "lists in parallel" above 1, jobs started under different settings share the newest one.
+- The login rate limiter is in memory: fine for one web process, needs a shared store before scaling out (ADR-006).
+- The worker image is large (2.9 GB, Chromium and system libraries).
+- Imported lists have no page cache, so re-scraping them fetches pages again; their output was rebuilt with the current naming rules, so counts can differ slightly from the CLI's CSVs.
+- Starter leftovers still present: `prisma.compute.ts`, `@prisma/compute-sdk`, `skills-lock.json`. `.env` may still hold unused `AUTH_URL`/`NEXTAUTH_URL` lines.
+- `next start` warns that it does not work with `output: standalone` (Docker uses the standalone server; the local preview uses `next start`).
+- MCP servers (`next-devtools`, Playwright, Context7) are configured but were not started or tried.
+
+## 4. Repository and data state
+
+- The repository was restructured after the plan: the Next.js app is the repository root and the old CLI (code, `websites/`, `docs/`, `results/`, `logs/`, `node_modules`, `.github`, its agent settings) is in `legacy-cli/`. Its GitHub workflow is therefore inactive, which matches "no GitHub workflow".
+- The starter's own one-commit git history was moved out of the working tree to `../next-app-prisma.git-backup` (the root repository history is unchanged).
+- A stray one-line `legacy-cli/.gitignore` containing `*` (created at 00:28 on 2026-11-28, not by this work) was replaced by the CLI's own `.gitignore`; the original is `/tmp/legacy-cli-gitignore-star.bak`.
+- `pnpm exec husky` set `core.hooksPath` to `.husky/_` in this repository (what `pnpm install` does through `prepare`).
+- The development database `email_scraper` (local PostgreSQL 14) holds the imported results plus test data: category `e2e-test` with its lists, jobs 1–8, a deactivated `e2e.tester` user and audit rows. The Docker test database was removed.
+- Nothing is committed or pushed.

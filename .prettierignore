@@ -1,0 +1,15 @@
+.next
+dist
+node_modules
+pnpm-lock.yaml
+src/generated
+prisma/migrations
+src/modules/scraper/engine
+.impeccable
+.claude
+.cursor
+.codex
+.agents
+.opencode
+skills-lock.json
+legacy-cli
