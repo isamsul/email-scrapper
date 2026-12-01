@@ -42,6 +42,7 @@ export async function deleteListAction(id: number): Promise<ActionResult<null>> 
   return runAction(listIdParamsSchema, { id }, async ({ id: listId }) => {
     await actionUser(true);
     await api(`/lists/${listId}`, { method: 'DELETE' });
+    refresh();
     return { data: null, message: 'List deleted.' };
   });
 }

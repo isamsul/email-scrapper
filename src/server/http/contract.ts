@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AppErrorShape } from '@/server/errors/app-error';
 
-/** The API's response envelope (architecture.md, "API contract"). Shared by routes, the API client and the UI. */
+/** The API's response envelope (ARCHITECTURE.md, "API contract"). Shared by routes, the API client and the UI. */
 export interface PageMeta {
   page: number;
   limit: number;

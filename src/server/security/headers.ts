@@ -1,7 +1,7 @@
 /**
  * Response security headers that depend on the deployment (APP_URL at runtime), set by proxy.ts on every page
  * and API response. The CSP has no nonce on purpose: a per-request nonce makes every page dynamic and gives up
- * the prerendered static shell (architecture.md, ADR-007). Inline scripts are Next.js's own hydration payloads.
+ * the prerendered static shell (ARCHITECTURE.md, ADR-007). Inline scripts are Next.js's own hydration payloads.
  */
 const isDev = process.env.NODE_ENV !== 'production';
 const https = (process.env.APP_URL ?? '').startsWith('https://');

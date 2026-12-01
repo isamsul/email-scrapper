@@ -1,4 +1,4 @@
-// The email scraper's database. Design and storage decisions: architecture.md, "Database".
+// The email scraper's database. Design and storage decisions: ARCHITECTURE.md, "Database".
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
@@ -44,6 +44,7 @@ enum JobStatus {
   COMPLETED
   FAILED
   CANCELLED
+  PAUSED
 }
 
 model User {

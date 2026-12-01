@@ -65,7 +65,8 @@ export const jobsRepository = {
   async cancel(id: number): Promise<{ listId: number; wasRunning: boolean } | null> {
     return prisma.$transaction(async (tx) => {
       const job = await tx.scrapeJob.findUnique({ where: { id }, select: { listId: true, status: true } });
-      if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING')) return null;
+      if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING' && job.status !== 'PAUSED'))
+        return null;
       await tx.scrapeJob.update({
         where: { id },
         data: { status: 'CANCELLED', finishedAt: new Date(), lockedBy: null },
@@ -76,12 +77,49 @@ export const jobsRepository = {
     });
   },
 
+  /**
+   * Pauses a queued or running job: it keeps its list (no other job can be queued) but no worker takes it.
+   * A running job's interrupted attempt doesn't count; its stored sites are kept, so resuming continues from them.
+   */
+  async pause(id: number): Promise<{ listId: number; wasRunning: boolean } | null> {
+    return prisma.$transaction(async (tx) => {
+      const job = await tx.scrapeJob.findUnique({ where: { id }, select: { listId: true, status: true } });
+      if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING')) return null;
+      const running = job.status === 'RUNNING';
+      await tx.scrapeJob.update({
+        where: { id },
+        data: { status: 'PAUSED', lockedBy: null, ...(running ? { attempts: { decrement: 1 } } : {}) },
+      });
+      const list = await tx.list.findUniqueOrThrow({ where: { id: job.listId }, select: { summary: true } });
+      await tx.list.update({ where: { id: job.listId }, data: { status: list.summary ? 'DONE' : 'IDLE' } });
+      return { listId: job.listId, wasRunning: running };
+    });
+  },
+
+  /** Queues a paused job again (null when it isn't paused). */
+  async resume(id: number): Promise<{ listId: number } | null> {
+    return prisma.$transaction(async (tx) => {
+      const res = await tx.scrapeJob.updateMany({
+        where: { id, status: 'PAUSED' },
+        data: { status: 'QUEUED', runAt: new Date() },
+      });
+      if (!res.count) return null;
+      const job = await tx.scrapeJob.findUniqueOrThrow({ where: { id }, select: { listId: true } });
+      await tx.list.update({ where: { id: job.listId }, data: { status: 'QUEUED' } });
+      return job;
+    });
+  },
+
+  /** Deletes a job that has ended; a queued or running job is left alone (count 0). */
+  deleteEnded: (id: number) =>
+    prisma.scrapeJob.deleteMany({ where: { id, status: { in: ['COMPLETED', 'FAILED', 'CANCELLED'] } } }),
+
   setPriority: (id: number, priority: number) =>
     prisma.scrapeJob.updateMany({ where: { id, status: 'QUEUED' }, data: { priority } }),
 
   activeForList: (listId: number) =>
     prisma.scrapeJob.findFirst({
-      where: { listId, status: { in: ['QUEUED', 'RUNNING'] } },
+      where: { listId, status: { in: ['QUEUED', 'RUNNING', 'PAUSED'] } },
       select: { id: true },
     }),
 

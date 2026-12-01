@@ -1,6 +1,6 @@
 # Design system
 
-How the UI looks and behaves. Architecture and data flow are in [architecture.md](architecture.md).
+How the UI looks and behaves. Architecture and data flow are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Principles
 

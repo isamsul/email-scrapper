@@ -18,12 +18,39 @@ export async function cancelJobAction(id: number): Promise<ActionResult<JobDto>>
   });
 }
 
+export async function pauseJobAction(id: number): Promise<ActionResult<JobDto>> {
+  return runAction(jobIdParamsSchema, { id }, async ({ id: jobId }) => {
+    await actionUser();
+    const { data } = await api<JobDto>(`/jobs/${jobId}/pause`, { method: 'POST' });
+    refresh();
+    return { data, message: 'Job paused.' };
+  });
+}
+
+export async function resumeJobAction(id: number): Promise<ActionResult<JobDto>> {
+  return runAction(jobIdParamsSchema, { id }, async ({ id: jobId }) => {
+    await actionUser();
+    const { data } = await api<JobDto>(`/jobs/${jobId}/resume`, { method: 'POST' });
+    refresh();
+    return { data, message: 'Job resumed.' };
+  });
+}
+
 export async function requeueJobAction(id: number): Promise<ActionResult<JobDto>> {
   return runAction(jobIdParamsSchema, { id }, async ({ id: jobId }) => {
     await actionUser();
     const { data } = await api<JobDto>(`/jobs/${jobId}/requeue`, { method: 'POST' });
     refresh();
     return { data, message: 'Job queued again.' };
+  });
+}
+
+export async function deleteJobAction(id: number): Promise<ActionResult<null>> {
+  return runAction(jobIdParamsSchema, { id }, async ({ id: jobId }) => {
+    await actionUser(true);
+    await api(`/jobs/${jobId}`, { method: 'DELETE' });
+    refresh();
+    return { data: null, message: 'Job deleted.' };
   });
 }
 

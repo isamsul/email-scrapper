@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repository. The full rules are in [AGENT.md](AGENT.md); the design of the
-system is in [architecture.md](architecture.md) and the UI rules in [design.md](design.md). Read all three before
+Guidance for Claude Code in this repository. The full rules are in [AGENTS.md](AGENTS.md); the design of the
+system is in [ARCHITECTURE.md](ARCHITECTURE.md) and the UI rules in [DESIGN.md](DESIGN.md). Read all three before
 changing code.
 
 ## Must follow

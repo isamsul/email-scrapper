@@ -5,7 +5,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens (design.md). Every color is a CSS variable with a light and a dark value; components only use
+ * Design tokens (DESIGN.md). Every color is a CSS variable with a light and a dark value; components only use
  * the semantic utilities generated from @theme inline below (bg-surface, text-muted-foreground, ring-ring ...).
  * Contrast: text pairs meet WCAG AA (4.5:1) in both themes.
  */

@@ -1,4 +1,4 @@
-# The whole stack in about 2 GB of memory (architecture.md, "Deployment and memory budget").
+# The whole stack in about 2 GB of memory (ARCHITECTURE.md, "Deployment and memory budget").
 #   cp .env.example .env   # set AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, POSTGRES_PASSWORD
 #   docker compose up -d --build
 name: email-scraper

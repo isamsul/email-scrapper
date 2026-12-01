@@ -5,7 +5,7 @@ import prettier from 'eslint-config-prettier/flat';
 import betterTailwind from 'eslint-plugin-better-tailwindcss';
 
 /**
- * Layer rules (architecture.md): UI -> API route -> controller -> service -> repository -> Prisma.
+ * Layer rules (ARCHITECTURE.md): UI -> API route -> controller -> service -> repository -> Prisma.
  * Lower layers never import higher ones; the engine and the server core never import the app or a module's UI.
  */
 const layerZones = [

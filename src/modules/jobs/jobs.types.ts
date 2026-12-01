@@ -1,6 +1,6 @@
 import type { JobKindValue } from './jobs.schema';
 
-export type JobStatusValue = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type JobStatusValue = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'PAUSED';
 
 export interface JobDto {
   id: number;

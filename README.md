@@ -5,9 +5,9 @@ always respected) and export the business emails found, named and de-duplicated,
 
 Next.js 16 · React 19 · TypeScript · Prisma 7 + PostgreSQL · Auth.js v5 · Tailwind CSS v4 · Playwright.
 
-- How it is built: [architecture.md](architecture.md) (layers, API, database, queue, security, ADRs, checklists)
-- How it looks: [design.md](design.md)
-- Rules for contributors and AI agents: [AGENT.md](AGENT.md), [CLAUDE.md](CLAUDE.md)
+- How it is built: [ARCHITECTURE.md](ARCHITECTURE.md) (layers, API, database, queue, security, ADRs, checklists)
+- How it looks: [DESIGN.md](DESIGN.md)
+- Rules for contributors and AI agents: [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md)
 
 ## Quick start (local)
 

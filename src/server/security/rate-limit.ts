@@ -13,7 +13,7 @@ export interface RateLimiter {
 }
 
 /**
- * Sliding-window limiter in memory (one web process; see architecture.md ADR-006). Old entries are swept
+ * Sliding-window limiter in memory (one web process; see ARCHITECTURE.md ADR-006). Old entries are swept
  * every minute so memory stays bounded.
  */
 export function createRateLimiter(limit: number, windowMs: number): RateLimiter {

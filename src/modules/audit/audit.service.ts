@@ -16,7 +16,10 @@ export type AuditAction =
   | 'list.delete'
   | 'job.enqueue'
   | 'job.cancel'
+  | 'job.pause'
+  | 'job.resume'
   | 'job.update'
+  | 'job.delete'
   | 'config.update'
   | 'export.csv';
 

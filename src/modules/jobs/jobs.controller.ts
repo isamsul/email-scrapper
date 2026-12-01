@@ -1,7 +1,7 @@
 import 'server-only';
 import type { AuthedArgs } from '@/server/http/handle';
 import { parseBody, parseParams, parseQuery } from '@/server/http/parse';
-import { created, ok } from '@/server/http/response';
+import { created, noContent, ok } from '@/server/http/response';
 import { enqueueJobSchema, jobIdParamsSchema, jobListQuerySchema, updateJobSchema } from './jobs.schema';
 import { jobsService } from './jobs.service';
 
@@ -26,7 +26,13 @@ export const jobsController = {
       ),
     ),
   cancel: async ({ params, user, ip }: IdArgs) => ok(await jobsService.cancel(await idOf(params), user, ip)),
+  pause: async ({ params, user, ip }: IdArgs) => ok(await jobsService.pause(await idOf(params), user, ip)),
+  resume: async ({ params, user, ip }: IdArgs) => ok(await jobsService.resume(await idOf(params), user, ip)),
   requeue: async ({ params, user, ip }: IdArgs) =>
     created(await jobsService.requeue(await idOf(params), user, ip)),
+  remove: async ({ params, user, ip }: IdArgs) => {
+    await jobsService.delete(await idOf(params), user, ip);
+    return noContent();
+  },
   counts: async () => ok(await jobsService.counts()),
 };

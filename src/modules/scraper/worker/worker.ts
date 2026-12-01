@@ -20,7 +20,7 @@ const STOP_WAIT_MS = 45_000;
 /**
  * The scrape worker: claims jobs from the PostgreSQL queue (woken by LISTEN/NOTIFY, with a fallback poll), runs
  * up to `parallelLists` at once, heartbeats them, aborts cancelled ones, reaps jobs of dead workers and runs
- * the page-cache maintenance. See architecture.md, "Worker and queue".
+ * the page-cache maintenance. See ARCHITECTURE.md, "Worker and queue".
  */
 export class ScrapeWorker {
   private readonly listener: PgListener;
@@ -77,10 +77,14 @@ export class ScrapeWorker {
 
   private onControl(payload: string): void {
     try {
-      const msg = JSON.parse(payload) as { cancel?: number };
-      const job = msg.cancel ? this.running.get(msg.cancel) : undefined;
+      const msg = JSON.parse(payload) as { cancel?: number; pause?: number };
+      const id = msg.cancel ?? msg.pause;
+      const job = id ? this.running.get(id) : undefined;
       if (job) {
-        logger.info({ jobId: msg.cancel }, 'job cancelled; stopping its sites');
+        logger.info(
+          { jobId: id },
+          msg.pause ? 'job paused; stopping its sites' : 'job cancelled; stopping its sites',
+        );
         job.ctl.abort();
       }
     } catch {

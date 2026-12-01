@@ -18,6 +18,7 @@ const FILTERS = [
   { value: undefined, label: 'All' },
   { value: 'RUNNING', label: 'Running' },
   { value: 'QUEUED', label: 'Queued' },
+  { value: 'PAUSED', label: 'Paused' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'FAILED', label: 'Failed' },
   { value: 'CANCELLED', label: 'Cancelled' },

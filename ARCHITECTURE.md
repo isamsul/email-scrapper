@@ -4,8 +4,8 @@ The email scraper as a full-stack Next.js 16 application: users upload CSV lists
 worker crawls every site (the same engine as the command-line scraper) and the emails found are exported as
 CSV. One codebase, two processes: **web** (Next.js) and **worker** (Node.js), sharing one PostgreSQL database.
 
-Design rules for the UI are in [design.md](design.md). Working rules for people and AI agents are in
-[AGENT.md](AGENT.md) / [CLAUDE.md](CLAUDE.md).
+Design rules for the UI are in [DESIGN.md](DESIGN.md). Working rules for people and AI agents are in
+[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md).
 
 ## 1. Stack
 
@@ -131,21 +131,21 @@ scripts/                       build-worker.mjs, import-sqlite.ts
   (with the fields), `P2025`/`P2001` → 404, `P2003`/`P2014` → 409, `P2000`/`P2006`/`P2007`/`P2011`/`P2012` → 400,
   `P1001`/`P1002`/`P1017`/`P2024`/initialization → 503.
 
-| Method    | Path                                                                                                      | Access                                                    |
-| --------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| GET/POST  | `/users`                                                                                                  | admin                                                     |
-| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                  | admin                                                     |
-| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                               | self or admin                                             |
-| GET       | `/users/me` · PUT `/users/me/password`                                                                    | user                                                      |
-| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                          | user                                                      |
-| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                        | user                                                      |
-| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                    | user                                                      |
-| DELETE    | `/lists/:id`                                                                                              | admin                                                     |
-| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/requeue` · GET `/jobs/counts` | user                                                      |
-| GET/PUT   | `/config` (PUT: admin)                                                                                    | user                                                      |
-| GET       | `/exports/csv?lists=1,2                                                                                   | categoryId=3&unique=1&include=.au&exclude=.gov&generic=1` | user |
-| GET       | `/events` (Server-Sent Events) · `/stats`                                                                 | user                                                      |
-| GET       | `/api/health`                                                                                             | public                                                    |
+| Method    | Path                                                                                                                                                                                      | Access                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| GET/POST  | `/users`                                                                                                                                                                                  | admin                                                     |
+| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                  | admin                                                     |
+| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                               | self or admin                                             |
+| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                    | user                                                      |
+| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                          | user                                                      |
+| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                        | user                                                      |
+| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                    | user                                                      |
+| DELETE    | `/lists/:id`                                                                                                                                                                              | admin                                                     |
+| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts` | user                                                      |
+| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                    | user                                                      |
+| GET       | `/exports/csv?lists=1,2                                                                                                                                                                   | categoryId=3&unique=1&include=.au&exclude=.gov&generic=1` | user |
+| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                 | user                                                      |
+| GET       | `/api/health`                                                                                                                                                                             | public                                                    |
 
 ## 6. Database
 
@@ -315,7 +315,7 @@ that safe); run several web containers behind a load balancer once the rate limi
 - [ ] No client-side API calls: reads in Server Components (`*.queries.ts`), writes through Server Actions (`*.actions.ts`).
 - [ ] Forms use react-hook-form with the shared Zod schema (`useZodForm`), show field-level and form-level errors (`applyActionResult`), and handle loading, success (toast) and error states.
 - [ ] Every component is reusable, strictly typed, under 200 lines; every function under 150 lines.
-- [ ] Colors come from the CSS variables (design.md) and work in light and dark themes. No hard-coded colors.
+- [ ] Colors come from the CSS variables (DESIGN.md) and work in light and dark themes. No hard-coded colors.
 - [ ] Every interactive element has hover, focus-visible, active and disabled states.
 - [ ] The layout is responsive and checked from 360 px to desktop.
 - [ ] Semantic HTML (header, nav, main, section, footer, headings in order, tables for tabular data).
@@ -349,6 +349,6 @@ that safe); run several web containers behind a load balancer once the rate limi
 
 ### Definition of done
 
-A feature is done when both checklists are satisfied, this file and design.md are updated if the change affects
+A feature is done when both checklists are satisfied, this file and DESIGN.md are updated if the change affects
 them, and it is reviewed and merged with a conventional commit message that does not name Claude (or any AI) as
 author or co-author.

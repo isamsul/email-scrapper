@@ -15,6 +15,7 @@ import { SortHeader, Table, TBody, Td, Th, THead, Tr } from '@/components/ui/tab
 import { formatRelative } from '@/lib/format';
 import { flatParams, hrefWith, type SearchParams } from '@/lib/search-params';
 import { getCategories } from '@/modules/categories/categories.queries';
+import { DeleteListButton } from '@/modules/lists/components/delete-list-button';
 import { getLists } from '@/modules/lists/lists.queries';
 
 export const metadata: Metadata = { title: 'Lists' };
@@ -104,6 +105,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   className="text-right"
                 />
                 <SortHeader label="Updated" field="updatedAt" sort={sort} order={order} href={sortHref} />
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
               </Tr>
             </THead>
             <TBody>
@@ -125,6 +129,9 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   <Td className="text-right tabular">{l.emailCount.toLocaleString()}</Td>
                   <Td className="whitespace-nowrap text-muted-foreground">
                     <time dateTime={l.updatedAt}>{formatRelative(l.updatedAt)}</time>
+                  </Td>
+                  <Td className="text-right">
+                    <DeleteListButton id={l.id} name={l.name} status={l.status} />
                   </Td>
                 </Tr>
               ))}
