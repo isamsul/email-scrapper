@@ -1,5 +1,5 @@
 /**
- * pm2, for running without Docker:  pnpm build && pnpm build:worker && pm2 start ecosystem.config.cjs
+ * pm2, for running without Docker:  npm run build && npm run build:worker && pm2 start ecosystem.config.cjs
  * (inside Docker each service is its own container; pm2 is not used there).
  */
 module.exports = {

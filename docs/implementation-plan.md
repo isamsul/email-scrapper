@@ -119,7 +119,7 @@ next-app-prisma/src/
 - **Config page** (admin): crawl mode preset (deep / quick), max pages, browser pages, max depth, budget minutes, sites in parallel, page concurrency, host concurrency, parallel lists, revalidate days, check MX, page-cache TTL days, browser sandbox. react-hook-form + Zod, range sliders and switches, saved through a Server Action → `PUT /api/v1/config`, version-checked (optimistic concurrency), audited, then `NOTIFY scraper_config`.
 - **Users** (admin): list, create, edit role / name, activate / deactivate, reset password, sign out everywhere. Users can change their own password.
 - **Targets**: a module stub with its nav item, an empty `targets` module (types, service interface) and a "coming soon" page; no tables until it is implemented.
-- **Data import**: `pnpm db:import-sqlite -- --file=../results/db/scraper.db` (`scripts/import-sqlite.ts`, `better-sqlite3` as a devDependency, read-only): for every category and list, the newest generation's `site_results` + `site_emails` become `ListSite` rows (emails into JSONB, resume kept), then `REBUILD` produces `ListEmail`. Idempotent (upserts by list + siteKey); dry run by default, `--write` to apply.
+- **Data import**: `npm run db:import-sqlite -- --file=../results/db/scraper.db` (`scripts/import-sqlite.ts`, `better-sqlite3` as a devDependency, read-only): for every category and list, the newest generation's `site_results` + `site_emails` become `ListSite` rows (emails into JSONB, resume kept), then `REBUILD` produces `ListEmail`. Idempotent (upserts by list + siteKey); dry run by default, `--write` to apply.
 
 ## 6. Frontend
 
@@ -132,14 +132,14 @@ next-app-prisma/src/
 
 - `package.json` scripts: dev, dev:worker (`tsx watch src/worker/main.ts`), build, build:worker, start, start:worker, lint, lint:fix, format, format:check, typecheck, db:generate, db:migrate, db:deploy, db:seed, db:studio, db:import-sqlite, docker:up, docker:down, prepare (husky).
 - ESLint 10 flat config (next core-web-vitals + typescript, `@typescript-eslint/no-explicit-any: error`, `max-lines-per-function: 150`, an override for `*.tsx` components `max-lines: 200`, `import/no-restricted-paths` to enforce layer direction: repositories cannot import services or controllers, modules only import each other's `index.ts`, the engine imports nothing from `app/` or `server/http`). Prettier with `prettier-plugin-tailwindcss`.
-- Husky: `pre-commit` → lint-staged (eslint --fix + prettier on staged files) then `pnpm typecheck`; `commit-msg` → commitlint (`@commitlint/config-conventional`). No GitHub workflow.
+- Husky: `pre-commit` → lint-staged (eslint --fix + prettier on staged files) then `npm run typecheck`; `commit-msg` → commitlint (`@commitlint/config-conventional`). No GitHub workflow.
 - `.vscode/settings.json` (format on save with Prettier, ESLint fix on save, Tailwind class regex for `cn`/`cva`, TypeScript SDK from the workspace) and `.vscode/extensions.json`.
 - AI tooling: `.mcp.json` / `.vscode/mcp.json` / `.cursor/mcp.json` keep Prisma and add `next-devtools-mcp`, Playwright MCP and Context7; existing Prisma skills kept; `npx impeccable install -y --providers=claude,codex,cursor --scope=project` (adds the Impeccable design skill and its hooks), plus `impeccable detect src/` as a script.
 - Docs: `architecture.md` (layers, folder layout, dependency rules, queue design, DB schema and storage decisions, memory budget, ADRs: in-process API hop, Postgres queue vs Redis, SSE+refresh, JWT sessions, streaming export, page-key hashing), `design.md` (tokens, typography, spacing, component states, motion, a11y rules), `AGENTS.md` and `CLAUDE.md` referencing both, with the code limits (function ≤ 150 lines, component ≤ 200 lines), the frontend and backend checklists and Definition of Done from the spec, and the rule that Claude is never author or co-author. `.claude/settings.json` gets `"attribution": {"commit": "", "pr": ""}`, `includeCoAuthoredBy: false` and denies `git config user.*` and `--author` (same as the parent repo). `README.md` covers setup, Docker, pm2 and the import.
 
 ## Order of work
 
-1. Project setup: upgrade Next, React, Prisma to latest 7.x, add packages (`pnpm add cn` etc.), tsconfig strict (+ `noUncheckedIndexedAccess`), ESLint, Prettier, Husky, commitlint, VS Code, env validation, logger.
+1. Project setup: upgrade Next, React, Prisma to latest 7.x, add packages (`npm install cn` etc.), tsconfig strict (+ `noUncheckedIndexedAccess`), ESLint, Prettier, Husky, commitlint, VS Code, env validation, logger.
 2. Prisma schema, first migration (hand-tuned indexes), seed.
 3. Server core: AppError, normalizers, `handle()`, envelope, `withAuth`, rate limiter, `apiClient`, Auth.js + `proxy.ts`.
 4. Port the engine into `modules/scraper/engine` (copy, drop CLI-only files, keep behaviour), `PgPagesView`, the site-result codec.
@@ -151,9 +151,9 @@ next-app-prisma/src/
 
 ## Verification
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm build:worker` all pass; a test commit runs the hooks (lint-staged, typecheck, commitlint) without being kept.
+- `npm run typecheck`, `npm run lint`, `npm run build`, `npm run build:worker` all pass; a test commit runs the hooks (lint-staged, typecheck, commitlint) without being kept.
 - `docker compose up --build`: `migrate` exits 0, `web` and `worker` healthy; `docker stats` shows the total under 2 GB during a crawl.
 - In the built-in browser at `http://localhost:3000`: landing page renders, `/robots.txt` and `/sitemap.xml` answer, log in as the seeded admin, upload 2 small CSVs (e.g. `lumino.co.nz` and `adhb.health.nz`, the CLI's known baselines: 11 emails with deep defaults; `robots-disallowed`) and watch the jobs run one after another with live progress; cancel and re-queue a job; kill the worker container mid-job and see the reaper resume it; change config and see the next job use it; export a list CSV, a unique-per-category CSV and a suffix-filtered CSV and compare with the CLI's output for the same list; create a second user, sign in as them, confirm admin pages are refused; deactivate them and see the session end.
 - API checks with curl: unauthenticated `/api/v1/lists` → 401 envelope; bad query → 422 with field errors; duplicate user email → 409; `limit=1000` is clamped to 100; login rate limit returns 429 after 5 failures.
 - Lighthouse (Chrome DevTools in the built-in browser or `npx lighthouse`) on the landing and login pages for performance, accessibility, best practices, SEO; `npx impeccable detect src/` reports no blocking findings.
-- Import: `pnpm db:import-sqlite` dry run counts match the SQLite totals (78,610 site results, 856,357 emails, newest generation subset), then `--write` and spot-check 3 lists' CSV exports against the files in `results/emails/`.
+- Import: `npm run db:import-sqlite` dry run counts match the SQLite totals (78,610 site results, 856,357 emails, newest generation subset), then `--write` and spot-check 3 lists' CSV exports against the files in `results/emails/`.

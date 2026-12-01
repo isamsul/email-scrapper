@@ -1,6 +1,6 @@
 /**
  * The scrape worker process (one per container / pm2 app). Run with the `react-server` condition so the
- * shared server modules load outside Next.js: `pnpm dev:worker`, `pnpm start:worker`.
+ * shared server modules load outside Next.js: `npm run dev:worker`, `npm run start:worker`.
  */
 import 'dotenv/config';
 import os from 'node:os';

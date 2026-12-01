@@ -5,7 +5,7 @@ end-to-end test (2026-11-27/28). "Verified" means it was run and observed, not o
 
 ## 1. What was verified end to end
 
-- `pnpm typecheck`, `pnpm lint` (layer rules, no `any`, function ≤ 150 lines, component ≤ 200 lines), `pnpm format:check` and `pnpm build` pass; the build also passes with no `.env` present.
+- `npm run typecheck`, `npm run lint` (layer rules, no `any`, function ≤ 150 lines, component ≤ 200 lines), `npm run format:check` and `npm run build` pass; the build also passes with no `.env` present.
 - Sign-in with the seeded admin (email and password from `.env`); unauthenticated API calls give 401 envelopes, `/dashboard` redirects to `/login`, cross-site writes give 403.
 - Role checks: a regular user gets 403 on admin APIs, "Admins only" on Users and System health, and a read-only config page. A deactivated user cannot sign in, and an open session ends at the next 5-minute re-check (API 401, dashboard redirect). An admin cannot demote themself.
 - Validation and errors: bad query → 422 with field errors; unknown id → 404; duplicate user email → 409; weak password → 422; `limit=1000` clamped to 100; second job for a busy list → 409; stale config save → 409.
@@ -62,6 +62,6 @@ end-to-end test (2026-11-27/28). "Verified" means it was run and observed, not o
 - The repository was restructured after the plan: the Next.js app is the repository root and the old CLI (code, `websites/`, `docs/`, `results/`, `logs/`, `node_modules`, `.github`, its agent settings) is in `legacy-cli/`. Its GitHub workflow is therefore inactive, which matches "no GitHub workflow".
 - The starter's own one-commit git history was moved out of the working tree to `../next-app-prisma.git-backup` (the root repository history is unchanged).
 - A stray one-line `legacy-cli/.gitignore` containing `*` (created at 00:28 on 2026-11-28, not by this work) was replaced by the CLI's own `.gitignore`; the original is `/tmp/legacy-cli-gitignore-star.bak`.
-- `pnpm exec husky` set `core.hooksPath` to `.husky/_` in this repository (what `pnpm install` does through `prepare`).
+- `npx husky` set `core.hooksPath` to `.husky/_` in this repository (what `npm install` does through `prepare`).
 - The development database `email_scraper` (local PostgreSQL 14) holds the imported results plus test data: category `e2e-test` with its lists, jobs 1–8, a deactivated `e2e.tester` user and audit rows. The Docker test database was removed.
 - Nothing is committed or pushed.

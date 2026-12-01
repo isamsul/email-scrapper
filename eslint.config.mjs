@@ -1,6 +1,8 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
+import prettier from 'eslint-config-prettier/flat';
+import betterTailwind from 'eslint-plugin-better-tailwindcss';
 
 /**
  * Layer rules (architecture.md): UI -> API route -> controller -> service -> repository -> Prisma.
@@ -56,6 +58,13 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Correctness rules only (unknown, conflicting, duplicate, deprecated classes): class order is Prettier's job
+    // (prettier-plugin-tailwindcss), so the stylistic rules stay off.
+    ...betterTailwind.configs.correctness,
+    files: ['src/**/*.{ts,tsx}'],
+    settings: { 'better-tailwindcss': { entryPoint: 'src/app/globals.css' } },
+  },
+  {
     files: ['src/components/**/*.tsx', 'src/app/**/*.tsx', 'src/modules/**/components/**/*.tsx'],
     rules: { 'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }] },
   },
@@ -88,6 +97,7 @@ const eslintConfig = defineConfig([
     '.opencode/**',
     'legacy-cli/**',
   ]),
+  prettier,
 ]);
 
 export default eslintConfig;

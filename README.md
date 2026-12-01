@@ -11,15 +11,15 @@ Next.js 16 · React 19 · TypeScript · Prisma 7 + PostgreSQL · Auth.js v5 · T
 
 ## Quick start (local)
 
-Requirements: Node 24, pnpm (`corepack enable`), PostgreSQL 14+.
+Requirements: Node 24, npm, PostgreSQL 14+.
 
 ```bash
 cp .env.example .env              # set DATABASE_URL, AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
-pnpm install                      # dependencies, Prisma client, git hooks
-pnpm exec playwright install chromium
-pnpm db:deploy && pnpm db:seed    # tables + admin user + default configuration
-pnpm dev                          # web app on http://localhost:3000
-pnpm dev:worker                   # the scrape worker (second terminal)
+npm install                      # dependencies, Prisma client, git hooks
+npx playwright install chromium
+npm run db:deploy && npm run db:seed    # tables + admin user + default configuration
+npm run dev                          # web app on http://localhost:3000
+npm run dev:worker                   # the scrape worker (second terminal)
 ```
 
 Sign in with the admin email and password from `.env`, upload CSV files on **Upload lists** and follow the jobs
@@ -52,15 +52,15 @@ namespaces.
 ## Without Docker (pm2)
 
 ```bash
-pnpm build && pnpm build:worker
+npm run build && npm run build:worker
 pm2 start ecosystem.config.cjs    # scraper-web (448 MB cap) and scraper-worker (1.15 GB cap)
 ```
 
 ## Importing the command-line scraper's results
 
 ```bash
-pnpm db:import-sqlite -- --file=legacy-cli/results/db/scraper.db --websites=legacy-cli/websites           # dry run
-pnpm db:import-sqlite -- --file=legacy-cli/results/db/scraper.db --websites=legacy-cli/websites --write   # import
+npm run db:import-sqlite -- --file=legacy-cli/results/db/scraper.db --websites=legacy-cli/websites           # dry run
+npm run db:import-sqlite -- --file=legacy-cli/results/db/scraper.db --websites=legacy-cli/websites --write   # import
 ```
 
 The SQLite file is opened read-only. The newest results of every list are imported (emails, saved crawl

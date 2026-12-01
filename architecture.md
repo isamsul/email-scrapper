@@ -151,7 +151,7 @@ scripts/                       build-worker.mjs, import-sqlite.ts
 ## 6. Database
 
 PostgreSQL through Prisma 7 (`prisma/schema.prisma`). Every schema change is a reviewed migration in
-`prisma/migrations` (`pnpm db:migrate --name x` in development, `prisma migrate deploy` on start in Docker).
+`prisma/migrations` (`npm run db:migrate -- --name <change>` in development, `prisma migrate deploy` on start in Docker).
 Partial, BRIN and check constraints are hand-written at the end of the migration SQL.
 
 | Table            | Holds                                                                                                                                            | Key / indexes                                                                                                               |

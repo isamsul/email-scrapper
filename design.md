@@ -6,7 +6,7 @@ How the UI looks and behaves. Architecture and data flow are in [architecture.md
 
 1. **Calm and dense.** This is a work tool: neutral surfaces, one accent (ink blue), tables first, generous but
    not wasteful spacing. No gradients on text, no purple/cyan "AI" palettes, no decorative side borders
-   (`pnpm design:detect` runs Impeccable's anti-pattern rules).
+   (`npm run design:detect` runs Impeccable's anti-pattern rules).
 2. **Server first.** Pages are Server Components; client islands only for forms, dialogs, the theme switch and
    live refresh. Filters, sorting and pagination are links and GET forms, so they work without JavaScript.
 3. **Accessible by default.** WCAG 2.2 AA: AA contrast in both themes, visible focus, keyboard reachable,

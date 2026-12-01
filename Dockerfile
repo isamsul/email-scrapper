@@ -3,30 +3,29 @@
 ARG NODE_VERSION=24-bookworm-slim
 
 FROM node:${NODE_VERSION} AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
 # ---- dependencies (cached on the lockfile) ----
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts \
- && pnpm rebuild @node-rs/argon2 \
- && DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm prisma generate
+RUN --mount=type=cache,id=npm,target=/root/.npm npm ci --ignore-scripts \
+ && npm rebuild @node-rs/argon2 \
+ && DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 
 # ---- build both processes ----
 FROM deps AS build
 COPY . .
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm prisma generate \
- && pnpm build && pnpm build:worker
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate \
+ && npm run build && npm run build:worker
 
 # ---- production dependencies only (for the worker and migrate) ----
 FROM base AS prod-deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod --ignore-scripts \
- && pnpm rebuild @node-rs/argon2
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,id=npm,target=/root/.npm npm ci --omit=dev --ignore-scripts \
+ && npm rebuild @node-rs/argon2
 
 # ---- web: Next.js standalone server ----
 FROM node:${NODE_VERSION} AS web
@@ -65,5 +64,5 @@ COPY package.json prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
 COPY src/server ./src/server
 COPY --from=build /app/src/generated ./src/generated
-# The binary directly: `pnpm <cmd>` would re-verify (and try to install) dependencies at run time.
+# The binary directly: `npm run <cmd>` would add startup overhead and is not needed here.
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/prisma db seed"]

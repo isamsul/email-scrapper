@@ -4,7 +4,7 @@
  * crawl state) becomes list_sites rows; the output rows are then rebuilt with the current naming rules. The page
  * cache is not imported (it refills as sites are crawled).
  *
- *   pnpm db:import-sqlite -- --file=legacy-cli/results/db/scraper.db [--websites=legacy-cli/websites] [--write]
+ *   npm run db:import-sqlite -- --file=legacy-cli/results/db/scraper.db [--websites=legacy-cli/websites] [--write]
  *
  * Without --write it only reports what it would import. Idempotent: sites already in a list are skipped.
  * With --websites, a list's input CSV gives the site order and input names (sites never scraped become PENDING).
@@ -191,7 +191,7 @@ async function importList(
 async function main(): Promise<void> {
   const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } });
   if (WRITE && !admin)
-    throw new Error('Run the seed first (pnpm db:seed): the import credits the lists to the admin user.');
+    throw new Error('Run the seed first (npm run db:seed): the import credits the lists to the admin user.');
   const lists = oldLists();
   console.log(
     `${FILE}: ${lists.length} lists with results${WRITE ? '' : ' (dry run, add --write to import)'}`,

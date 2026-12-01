@@ -9,22 +9,22 @@ Rules for every contributor, human or AI agent, working in this repository. Read
 ## What this is
 
 A Next.js 16 + Prisma 7 (PostgreSQL) application that scrapes business emails from uploaded CSV lists of
-websites. Two processes from one codebase: the web app (`pnpm dev` / `pnpm start`) and the scrape worker
-(`pnpm dev:worker` / `pnpm start:worker`). The scraper engine in `src/modules/scraper/engine` is ported from the
+websites. Two processes from one codebase: the web app (`npm run dev` / `npm run start`) and the scrape worker
+(`npm run dev:worker` / `npm run start:worker`). The scraper engine in `src/modules/scraper/engine` is ported from the
 command-line scraper kept in `legacy-cli/`; keep its behaviour identical (robots.txt is respected by default; the only bypass is the owner's `ignoreRobotDisallow` setting, don't widen it;
 the Chrome user agent stays, the naming rules are the owner's decisions).
 
 ## Commands
 
 ```bash
-pnpm install                     # also generates the Prisma client and installs the git hooks
-pnpm db:migrate --name <change>  # after editing prisma/schema.prisma (development)
-pnpm db:seed                     # admin user from ADMIN_EMAIL / ADMIN_PASSWORD, config row, default category
-pnpm dev & pnpm dev:worker       # web on :3000 and the worker
-pnpm check                       # typecheck + lint + format check
-pnpm build && pnpm build:worker  # production builds (.next/standalone, dist/worker.mjs)
-pnpm docker:up                   # the whole stack in Docker (2 GB)
-pnpm db:import-sqlite -- --file=legacy-cli/results/db/scraper.db [--write]   # one-time import of the CLI's results
+npm install                     # also generates the Prisma client and installs the git hooks
+npm run db:migrate -- --name <change>  # after editing prisma/schema.prisma (development)
+npm run db:seed                     # admin user from ADMIN_EMAIL / ADMIN_PASSWORD, config row, default category
+npm run dev & npm run dev:worker       # web on :3000 and the worker
+npm run check                       # typecheck + lint + format check
+npm run build && npm run build:worker  # production builds (.next/standalone, dist/worker.mjs)
+npm run docker:up                   # the whole stack in Docker (2 GB)
+npm run db:import-sqlite -- --file=legacy-cli/results/db/scraper.db [--write]   # one-time import of the CLI's results
 ```
 
 ## Hard rules
