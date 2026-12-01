@@ -1,5 +1,6 @@
 import { Users } from 'lucide-react';
 import type { Metadata } from 'next';
+import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
 import { Avatar } from '@/components/ui/avatar';
@@ -22,22 +23,28 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const sp = flatParams(await searchParams);
   const { data: users, meta } = await getUsers({ ...sp, limit: '25' });
   return (
-    <>
+    <FillPage>
       <PageHeader
         title="Users"
         description="Who can sign in. Admins also manage users and the scraper configuration."
         actions={<CreateUserDialog />}
       />
-      <Card>
-        <FilterBar action="/dashboard/users" q={sp.q} placeholder="Search by name or email" />
+      <Card className={FILL_CARD}>
+        <FilterBar
+          action="/dashboard/users"
+          q={sp.q}
+          placeholder="Search by name or email"
+          filtered={!!sp.q}
+          clearHref="/dashboard/users"
+        />
         {users.length ? (
-          <Table caption="Users">
+          <Table caption="Users" fill>
             <THead>
               <Tr>
                 <Th>User</Th>
                 <Th>Status</Th>
                 <Th>Last sign-in</Th>
-                <Th className="text-right">Role · access · password</Th>
+                <Th className="text-right">Edit · role · access · password</Th>
               </Tr>
             </THead>
             <TBody>
@@ -73,10 +80,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             </TBody>
           </Table>
         ) : (
-          <EmptyState icon={Users} title="No users found" />
+          <EmptyState className="min-h-0 flex-1" icon={Users} title="No users found" />
         )}
         {meta && meta.total !== null && (
-          <div className="border-t px-5 py-3">
+          <div className="shrink-0 border-t px-5 py-3">
             <Pagination
               page={meta.page}
               totalPage={meta.totalPage ?? 1}
@@ -87,6 +94,6 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           </div>
         )}
       </Card>
-    </>
+    </FillPage>
   );
 }

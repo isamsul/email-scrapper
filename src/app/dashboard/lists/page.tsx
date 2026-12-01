@@ -1,6 +1,7 @@
 import { ListChecks, Upload } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
 import { LiveRefresh } from '@/components/shared/live-refresh';
@@ -32,7 +33,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
   const sort = params.sort ?? 'createdAt';
   const order = (params.order as 'asc' | 'desc' | undefined) ?? 'desc';
   return (
-    <>
+    <FillPage>
       <LiveRefresh />
       <PageHeader
         title="Lists"
@@ -43,12 +44,14 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </Link>
         }
       />
-      <Card>
+      <Card className={FILL_CARD}>
         <FilterBar
           action="/dashboard/lists"
           q={params.q}
           placeholder="Search lists by name or file"
           hidden={{ sort: params.sort, order: params.order }}
+          filtered={!!(params.q || params.categoryId || params.status)}
+          clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
         >
           <div className="w-44">
             <label htmlFor="categoryId" className="sr-only">
@@ -78,7 +81,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </div>
         </FilterBar>
         {lists.length ? (
-          <Table caption="Lists">
+          <Table caption="Lists" fill>
             <THead>
               <Tr>
                 <SortHeader label="Name" field="name" sort={sort} order={order} href={sortHref} />
@@ -129,13 +132,14 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </Table>
         ) : (
           <EmptyState
+            className="min-h-0 flex-1"
             icon={ListChecks}
             title="No lists found"
             description={params.q ? 'Try another search.' : 'Upload your first CSV list to get started.'}
           />
         )}
         {meta && meta.total !== null && (
-          <div className="border-t px-5 py-3">
+          <div className="shrink-0 border-t px-5 py-3">
             <Pagination
               page={meta.page}
               totalPage={meta.totalPage ?? 1}
@@ -146,6 +150,6 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
           </div>
         )}
       </Card>
-    </>
+    </FillPage>
   );
 }

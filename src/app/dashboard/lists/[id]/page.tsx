@@ -3,6 +3,7 @@ import { Inbox } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
 import { LiveRefresh } from '@/components/shared/live-refresh';
@@ -54,7 +55,7 @@ export default async function ListPage({ params, searchParams }: Props) {
     </Link>
   );
   return (
-    <>
+    <FillPage>
       <LiveRefresh listId={id} />
       <PageHeader
         title={
@@ -65,9 +66,11 @@ export default async function ListPage({ params, searchParams }: Props) {
         description={`${list.categoryName} · ${list.sourceFile}`}
         actions={<ListActions list={list} />}
       />
-      <ListSummary list={list} />
-      <Card className="mt-6">
-        <nav aria-label="List data" className="flex gap-6 px-5 pt-4">
+      <div className="shrink-0">
+        <ListSummary list={list} />
+      </div>
+      <Card className={`${FILL_CARD} mt-4 min-h-[22rem]`}>
+        <nav aria-label="List data" className="flex shrink-0 gap-6 px-5 pt-4">
           {tabLink('emails', `Emails (${list.emailCount.toLocaleString()})`)}
           {tabLink('sites', `Websites (${list.siteCount.toLocaleString()})`)}
         </nav>
@@ -76,6 +79,8 @@ export default async function ListPage({ params, searchParams }: Props) {
           q={sp.q}
           placeholder={tab === 'sites' ? 'Search websites' : 'Search emails, names or websites'}
           hidden={{ tab: tab === 'sites' ? 'sites' : undefined }}
+          filtered={!!(sp.q || (tab === 'sites' && sp.state))}
+          clearHref={hrefWith(path, {}, { tab: tab === 'sites' ? 'sites' : undefined })}
         >
           {tab === 'sites' && (
             <div className="w-36">
@@ -93,6 +98,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         </FilterBar>
         {rows.data.length === 0 ? (
           <EmptyState
+            className="min-h-0 flex-1"
             icon={Inbox}
             title={tab === 'sites' ? 'No websites match' : 'No emails yet'}
             description={
@@ -100,12 +106,12 @@ export default async function ListPage({ params, searchParams }: Props) {
             }
           />
         ) : tab === 'sites' ? (
-          <SitesTable rows={rows.data as Parameters<typeof SitesTable>[0]['rows']} />
+          <SitesTable fill rows={rows.data as Parameters<typeof SitesTable>[0]['rows']} />
         ) : (
-          <EmailsTable rows={rows.data as Parameters<typeof EmailsTable>[0]['rows']} />
+          <EmailsTable fill rows={rows.data as Parameters<typeof EmailsTable>[0]['rows']} />
         )}
         {rows.meta && rows.meta.total !== null && (
-          <div className="border-t px-5 py-3">
+          <div className="shrink-0 border-t px-5 py-3">
             <Pagination
               page={rows.meta.page}
               totalPage={rows.meta.totalPage ?? 1}
@@ -116,6 +122,6 @@ export default async function ListPage({ params, searchParams }: Props) {
           </div>
         )}
       </Card>
-    </>
+    </FillPage>
   );
 }

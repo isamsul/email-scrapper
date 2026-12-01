@@ -4,20 +4,46 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
-/** A semantic, horizontally scrollable table. Rows and cells are plain elements, styled. */
-export function Table({ className, caption, ...props }: ComponentProps<'table'> & { caption?: ReactNode }) {
+interface TableProps extends ComponentProps<'table'> {
+  caption?: ReactNode;
+  /** Classes for the scroll wrapper, e.g. a different `max-h-*`. */
+  wrapperClassName?: string;
+  /** Take the remaining height of a flex column (see `FillPage`) instead of the fixed `max-h` cap. */
+  fill?: boolean;
+}
+
+/**
+ * A semantic table that scrolls inside its own wrapper (both ways), never the page. The header row stays pinned
+ * while the rows scroll; the wrapper is a focusable region so the keyboard can scroll it.
+ */
+export function Table({ className, caption, wrapperClassName, fill, children, ...props }: TableProps) {
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label={typeof caption === 'string' ? caption : undefined}
+      className={cn(
+        'relative w-full max-w-full overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]',
+        fill ? 'min-h-0 flex-1' : 'max-h-[max(16rem,calc(100dvh-24rem))]',
+        wrapperClassName,
+      )}
+    >
       <table className={cn('w-full caption-bottom border-collapse text-sm', className)} {...props}>
         {caption && <caption className="sr-only">{caption}</caption>}
-        {props.children}
+        {children}
       </table>
     </div>
   );
 }
 
 export const THead = ({ className, ...p }: ComponentProps<'thead'>) => (
-  <thead className={cn('bg-muted/60 [&_tr]:border-b', className)} {...p} />
+  <thead
+    className={cn(
+      '[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted [&_th]:shadow-[0_1px_0_0_var(--border)]',
+      className,
+    )}
+    {...p}
+  />
 );
 export const TBody = ({ className, ...p }: ComponentProps<'tbody'>) => (
   <tbody className={cn('[&_tr:last-child]:border-0', className)} {...p} />

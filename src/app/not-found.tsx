@@ -11,7 +11,7 @@ export default function NotFound() {
         title="Page not found"
         description="The page you are looking for does not exist or was moved."
         action={
-          <Link href="/" className={buttonVariants({ variant: 'outline' })}>
+          <Link href="/dashboard" className={buttonVariants({ variant: 'outline' })}>
             Go home
           </Link>
         }

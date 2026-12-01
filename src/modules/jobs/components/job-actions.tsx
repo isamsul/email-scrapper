@@ -57,6 +57,8 @@ export function JobActions({ id, status, priority }: JobActionsProps) {
           size="sm"
           variant="outline"
           action={() => cancelJobAction(id)}
+          confirmLabel="Stop job"
+          confirmDestructive
           confirm={
             status === 'RUNNING'
               ? 'Stop this job? Sites in progress are not stored and the job ends.'

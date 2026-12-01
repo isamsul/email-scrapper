@@ -3,7 +3,7 @@ import { absoluteUrl } from '@/config/site';
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: ['/', '/login'], disallow: ['/dashboard', '/api/'] }],
+    rules: [{ userAgent: '*', allow: ['/login'], disallow: ['/dashboard', '/api/'] }],
     sitemap: absoluteUrl('/sitemap.xml'),
     host: absoluteUrl('/'),
   };

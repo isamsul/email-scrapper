@@ -2,6 +2,7 @@ import { cn } from 'cn';
 import { Briefcase } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { LiveRefresh } from '@/components/shared/live-refresh';
 import { Card } from '@/components/ui/card';
@@ -30,14 +31,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   ]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
-    <>
+    <FillPage>
       <LiveRefresh />
       <PageHeader
         title="Jobs"
         description="The scrape queue. Lists run one at a time by default (Scraper config: lists in parallel); a stopped worker's job is resumed by another."
       />
-      <Card>
-        <nav aria-label="Filter jobs by status" className="flex flex-wrap gap-2 border-b px-5 py-3">
+      <Card className={FILL_CARD}>
+        <nav aria-label="Filter jobs by status" className="flex shrink-0 flex-wrap gap-2 border-b px-5 py-3">
           {FILTERS.map((f) => {
             const active = sp.status === f.value || (!sp.status && !f.value);
             const n = f.value ? (counts[f.value] ?? 0) : total;
@@ -58,9 +59,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             );
           })}
         </nav>
-        {jobs.length ? <JobsTable jobs={jobs} /> : <EmptyState icon={Briefcase} title="No jobs here" />}
+        {jobs.length ? (
+          <JobsTable jobs={jobs} fill />
+        ) : (
+          <EmptyState className="min-h-0 flex-1" icon={Briefcase} title="No jobs here" />
+        )}
         {meta && meta.total !== null && (
-          <div className="border-t px-5 py-3">
+          <div className="shrink-0 border-t px-5 py-3">
             <Pagination
               page={meta.page}
               totalPage={meta.totalPage ?? 1}
@@ -71,6 +76,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </Card>
-    </>
+    </FillPage>
   );
 }

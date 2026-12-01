@@ -10,6 +10,7 @@ import {
   changePasswordSchema,
   createUserSchema,
   resetPasswordSchema,
+  updateProfileSchema,
   updateUserSchema,
   userIdParamsSchema,
 } from './users.schema';
@@ -21,6 +22,15 @@ export async function createUserAction(input: unknown): Promise<ActionResult<Use
     const { data } = await api<UserDto>('/users', { method: 'POST', body });
     refresh();
     return { data, message: `${data.name} can now sign in.` };
+  });
+}
+
+export async function updateProfileAction(input: unknown): Promise<ActionResult<UserDto>> {
+  return runAction(updateProfileSchema, input, async (body) => {
+    await actionUser();
+    const { data } = await api<UserDto>('/users/me', { method: 'PATCH', body });
+    refresh();
+    return { data, message: 'Profile updated.' };
   });
 }
 

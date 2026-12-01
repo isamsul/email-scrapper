@@ -71,7 +71,6 @@ worker/main.ts ─► modules/scraper/worker (queue loop, job pipeline) ─► s
 ```
 src/
   app/                         routes only (pages, layouts, route handlers, metadata files)
-    (marketing)/               landing page with header and footer (static)
     (auth)/login/              sign-in (static shell)
     dashboard/                 signed-in area (static shell + streamed data)
     api/v1/**                  versioned REST API
@@ -224,8 +223,8 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 
 ## 8. Rendering, data fetching and live updates
 
-- Every page is a Server Component. `cacheComponents: true` (Partial Prerendering): the marketing and login pages
-  are fully static; dashboard pages prerender a static shell (sidebar, top bar, skeleton) and stream the data in
+- Every page is a Server Component. `cacheComponents: true` (Partial Prerendering): the login page
+  is fully static (`/` redirects to it, or to the dashboard when signed in); dashboard pages prerender a static shell (sidebar, top bar, skeleton) and stream the data in
   behind Suspense. Nothing user-specific is cached on the server.
 - Reads: `*.queries.ts` → `apiQuery()` → `/api/v1` (forwarding the cookie). 401 → redirect to /login,
   403 → `forbidden()`, 404 → `notFound()`.

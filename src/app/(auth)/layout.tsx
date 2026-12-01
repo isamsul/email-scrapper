@@ -8,8 +8,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-14 items-center justify-between px-4 sm:px-6">
         <Link
-          href="/"
-          aria-label="Home"
+          href="/login"
+          aria-label="Sign in"
           className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Logo />

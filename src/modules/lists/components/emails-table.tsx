@@ -2,9 +2,9 @@ import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { hostOf } from '@/lib/format';
 import type { EmailRowDto } from '../lists.types';
 
-export function EmailsTable({ rows }: { rows: EmailRowDto[] }) {
+export function EmailsTable({ rows, fill }: { rows: EmailRowDto[]; fill?: boolean }) {
   return (
-    <Table caption="Emails found">
+    <Table caption="Emails found" fill={fill}>
       <THead>
         <Tr>
           <Th>Name</Th>

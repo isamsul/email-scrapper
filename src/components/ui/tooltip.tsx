@@ -1,32 +1,63 @@
+'use client';
+
 import { cn } from 'cn';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useCloseOnViewportChange } from '@/hooks/use-anchored-position';
 
 interface TooltipProps {
   content: ReactNode;
   side?: 'top' | 'bottom';
+  /** `end` right-aligns the bubble to the control, for controls at the right edge of the screen. */
+  align?: 'center' | 'end';
   children: ReactElement;
   className?: string;
 }
 
+const GAP = 8;
+const HALF_WIDTH = 128; // half of max-w-64: keeps a centered bubble inside the viewport
+
 /**
- * A CSS-only tooltip: it shows on hover and on keyboard focus of the wrapped control, and its text is the
- * control's description (aria-describedby on the wrapper's focusable child via the group). No client JS.
+ * A tooltip shown on hover and on keyboard focus of the wrapped control; its text is the control's description
+ * (aria-describedby). The bubble is `position: fixed`, so a scrolling ancestor (a table) never clips it and it
+ * never adds a scrollbar. Esc, scrolling and resizing hide it.
  */
-export function Tooltip({ content, side = 'top', children, className }: TooltipProps) {
+export function Tooltip({ content, side = 'top', align = 'center', children, className }: TooltipProps) {
   const id = useId();
+  const [style, setStyle] = useState<CSSProperties>();
+  const hide = useCallback(() => setStyle(undefined), []);
+  useCloseOnViewportChange(!!style, hide);
+
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const x = Math.min(
+      Math.max(r.left + r.width / 2, HALF_WIDTH + GAP),
+      window.innerWidth - HALF_WIDTH - GAP,
+    );
+    setStyle({
+      position: 'fixed',
+      ...(side === 'top' ? { bottom: window.innerHeight - r.top + GAP } : { top: r.bottom + GAP }),
+      ...(align === 'end' ? { right: window.innerWidth - r.right } : { left: x, translate: '-50% 0' }),
+    });
+  };
+
   return (
-    <span className="group/tip relative inline-flex" aria-describedby={id}>
+    <span
+      className="inline-flex"
+      aria-describedby={id}
+      onPointerEnter={(e) => show(e.currentTarget)}
+      onPointerLeave={hide}
+      onFocus={(e) => show(e.currentTarget)}
+      onBlur={hide}
+      onKeyDown={(e) => e.key === 'Escape' && hide()}
+    >
       {children}
       <span
         role="tooltip"
         id={id}
+        style={style}
         className={cn(
-          'pointer-events-none absolute left-1/2 z-50 w-max max-w-64 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md',
-          'invisible opacity-0 transition-[opacity,transform] delay-150 duration-150',
-          'group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100',
-          side === 'top'
-            ? 'bottom-full mb-2 translate-y-1 group-hover/tip:translate-y-0'
-            : 'top-full mt-2 -translate-y-1 group-hover/tip:translate-y-0',
+          'pointer-events-none fixed z-50 w-max max-w-64 rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md',
+          style ? 'block motion-safe:animate-fade-in' : 'hidden',
           className,
         )}
       >

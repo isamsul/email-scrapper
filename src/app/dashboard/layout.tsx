@@ -16,7 +16,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex min-w-0 flex-col">
           <Topbar />
-          <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+          <main id="main" className="mx-auto w-full max-w-7xl min-w-0 flex-1 p-3 sm:p-4">
             <Suspense fallback={<PageSkeleton />}>
               <AuthBoundary>{children}</AuthBoundary>
             </Suspense>

@@ -33,29 +33,30 @@ with `@theme inline`. Components use only these semantic names, never raw colors
 
 Radius: `--radius` 10 px → `rounded-sm/md/lg/xl`. Shadows: `shadow-xs/sm/md/lg` (theme-aware shadow color).
 Typography: Geist Sans (UI) and Geist Mono (emails, summaries) through `next/font` (the `geist` package, self-
-hosted). Sizes: 12 (meta), 14 (body, controls), 16 (lead), 20–24 (page titles), 36–48 (landing hero).
+hosted). Sizes: 12 (meta), 14 (body, controls), 16 (lead), 20–24 (page titles).
 `tabular` utility for numbers in tables and stats.
 
 ## Components (`src/components/ui`)
 
-| Component                                            | Notes                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Button (`buttonVariants`)                            | primary, secondary, outline, ghost, destructive, link × sm/md/lg/icon; `loading` shows a spinner and disables |
-| Input, Textarea                                      | shared `inputClass`; `aria-invalid` turns the border red                                                      |
-| Label, FormField (`describedBy`)                     | label, required mark, hint, error (`role="alert"`) wired with `aria-describedby`                              |
-| Badge                                                | neutral, primary, success, warning, danger, outline                                                           |
-| Card (+ Header, Title, Description, Content, Footer) | `section` with a header                                                                                       |
-| Modal                                                | native `<dialog>`: focus trap, Esc, inert page, focus return; backdrop click closes                           |
-| Avatar                                               | `next/image` or initials; fixed size                                                                          |
-| Switch                                               | `role="switch"`, Space/Enter                                                                                  |
-| Checkbox, RadioGroup                                 | native inputs, styled; radio cards with `has-checked`                                                         |
-| RangeSlider                                          | native range with a filled track                                                                              |
-| Table (THead, TBody, Tr, Th, Td, SortHeader)         | semantic table, horizontal scroll, `aria-sort`, sort by link                                                  |
-| NativeSelect, Select                                 | the platform select; and a custom combobox/listbox (arrows, Home/End, type-ahead, Esc)                        |
-| Pagination                                           | links with `aria-current="page"`, gaps, prev/next                                                             |
-| Tooltip                                              | CSS only, on hover and keyboard focus, `role="tooltip"`                                                       |
-| Progress                                             | `role="progressbar"` with value text                                                                          |
-| Alert, EmptyState, Skeleton, FileDrop                | inline messages, empty views, loading placeholders, drag-and-drop file input                                  |
+| Component                                            | Notes                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Button (`buttonVariants`)                            | primary, secondary, outline, ghost, destructive, link × sm/md/lg/icon; `loading` shows a spinner and disables                                    |
+| Input, Textarea                                      | shared `inputClass`; `aria-invalid` turns the border red                                                                                         |
+| Label, FormField (`describedBy`)                     | label, required mark, hint, error (`role="alert"`) wired with `aria-describedby`                                                                 |
+| Badge                                                | neutral, primary, success, warning, danger, outline                                                                                              |
+| Card (+ Header, Title, Description, Content, Footer) | `section` with a header                                                                                                                          |
+| Modal, ConfirmDialog                                 | native `<dialog>`: focus trap, Esc, inert page, focus return; backdrop click closes; page scroll locked; ConfirmDialog replaces `window.confirm` |
+| Disclosure                                           | `<details>` menu (user menu, mobile drawer): closes on outside click, Esc and after a link or button is used                                     |
+| Avatar                                               | `next/image` or initials; fixed size                                                                                                             |
+| Switch                                               | `role="switch"`, Space/Enter                                                                                                                     |
+| Checkbox, RadioGroup                                 | native inputs, styled; radio cards with `has-checked`                                                                                            |
+| RangeSlider                                          | native range with a filled track                                                                                                                 |
+| Table (THead, TBody, Tr, Th, Td, SortHeader)         | semantic table in its own scroll region (both axes, pinned header, `max-h` fits the viewport), `aria-sort`, sort by link                         |
+| NativeSelect, Select                                 | the platform select; and a custom combobox/listbox (arrows, Home/End, type-ahead, Esc)                                                           |
+| Pagination                                           | links with `aria-current="page"`, gaps, prev/next                                                                                                |
+| Tooltip                                              | hover and keyboard focus, `role="tooltip"`, `position: fixed` so scrolling ancestors never clip it                                               |
+| Progress                                             | `role="progressbar"` with value text                                                                                                             |
+| Alert, EmptyState, Skeleton, FileDrop                | inline messages, empty views, loading placeholders, drag-and-drop file input                                                                     |
 
 Every interactive element has: hover (fill or color change), `focus-visible` (2 px `ring` outline, offset 2),
 active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) and, for fields, invalid styles.
@@ -67,7 +68,9 @@ active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) a
 
 ## Layout
 
-- Marketing: sticky header (logo, section links, theme switch, sign in), max width 72 rem, footer.
+- Login: no landing page; `/` redirects to `/login` (signed out) or `/dashboard`. A centered card under a slim header (logo, theme switch); the page never scrolls.
+- Tables scroll inside their own wrapper (`Table`: vertical and horizontal, sticky header), never the page; popups (Select list, Tooltip) are `position: fixed` so they are not clipped by it.
+- Loading states (`PageSkeleton`) are exactly viewport height and never make the page scroll.
 - Dashboard: 15 rem sidebar from `lg`, a `<details>` drawer below it; sticky top bar with theme switch and user
   menu; content max width 80 rem, padding 16/24 px. Page = `PageHeader` (h1, description, actions) + cards.
 - Breakpoints: Tailwind defaults; every page checked at 360, 768, 1024 and 1440 px.

@@ -43,13 +43,13 @@ export const usersRepository = {
   findSessionState: (id: string) =>
     prisma.user.findUnique({
       where: { id },
-      select: { active: true, sessionVersion: true, role: true, name: true },
+      select: { active: true, sessionVersion: true, role: true, name: true, email: true },
     }),
 
   create: (data: { email: string; name: string; role: Role; passwordHash: string }) =>
     prisma.user.create({ data, select: userSelect }),
 
-  update: (id: string, data: { name?: string; role?: Role; active?: boolean }) =>
+  update: (id: string, data: { name?: string; email?: string; role?: Role; active?: boolean }) =>
     prisma.user.update({ where: { id }, data, select: userSelect }),
 
   setPassword: (id: string, passwordHash: string) =>

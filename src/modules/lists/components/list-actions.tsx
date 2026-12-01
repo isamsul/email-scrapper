@@ -33,6 +33,8 @@ export function ListActions({ list }: Props) {
         variant="outline"
         action={() => cancelJobAction(id)}
         confirm="Stop the job of this list? Sites in progress are not stored."
+        confirmLabel="Stop job"
+        confirmDestructive
       >
         <Square aria-hidden /> Cancel job
       </ActionButton>
@@ -51,6 +53,7 @@ export function ListActions({ list }: Props) {
           variant="outline"
           action={queue('SCRAPE', true)}
           confirm="Crawl every site of this list again? Stored pages are revalidated."
+          confirmLabel="Re-scrape all"
         >
           <RefreshCw aria-hidden /> Re-scrape all
         </ActionButton>
@@ -91,6 +94,8 @@ export function ListActions({ list }: Props) {
           variant="ghost"
           className="text-destructive hover:bg-destructive-soft"
           confirm={`Delete “${list.name}” and all its results? This cannot be undone.`}
+          confirmLabel="Delete list"
+          confirmDestructive
           action={async () => {
             const res = await deleteListAction(list.id);
             if (res.ok) router.push('/dashboard/lists');

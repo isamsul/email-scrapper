@@ -25,10 +25,14 @@ export const createUserSchema = z.object({
 export const updateUserSchema = z
   .object({
     name: nameSchema.optional(),
+    email: emailSchema.optional(),
     role: roleSchema.optional(),
     active: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update.' });
+
+/** What a user may change about themself. */
+export const updateProfileSchema = z.object({ name: nameSchema, email: emailSchema });
 
 export const resetPasswordSchema = z.object({ password: passwordSchema });
 
@@ -56,5 +60,6 @@ export const userIdParamsSchema = z.object({ id: z.string().min(1).max(40) });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type CreateUserForm = z.input<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

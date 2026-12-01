@@ -8,6 +8,7 @@ export type AuditAction =
   | 'auth.logout'
   | 'user.create'
   | 'user.update'
+  | 'user.update_profile'
   | 'user.reset_password'
   | 'user.change_password'
   | 'user.sign_out_everywhere'

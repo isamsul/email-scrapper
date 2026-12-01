@@ -158,11 +158,14 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
-    scrollbar-gutter: stable;
   }
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply overflow-x-clip bg-background font-sans text-foreground antialiased;
     font-feature-settings: 'cv11', 'ss01';
+  }
+  /* A modal dialog freezes the page behind it. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
   p,
   li,

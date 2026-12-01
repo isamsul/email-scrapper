@@ -60,7 +60,7 @@ function config(): NextAuthConfig {
         if (Date.now() - (token.checkedAt ?? 0) < RECHECK_MS) return token;
         const state = await usersRepository.findSessionState(token.uid);
         if (!state || !state.active || state.sessionVersion !== token.sv) return null; // signed out
-        return { ...token, role: state.role, name: state.name, checkedAt: Date.now() };
+        return { ...token, role: state.role, name: state.name, email: state.email, checkedAt: Date.now() };
       },
     },
   };

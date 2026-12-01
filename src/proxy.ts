@@ -30,7 +30,7 @@ function withHeaders(res: NextResponse): NextResponse {
 export async function proxy(req: NextRequest) {
   const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
   const { pathname, search } = req.nextUrl;
-  const guarded = pathname.startsWith('/dashboard') || pathname === '/login';
+  const guarded = pathname.startsWith('/dashboard') || pathname === '/login' || pathname === '/';
   const signedIn = guarded ? await hasSession(req) : false;
 
   if (pathname.startsWith('/dashboard') && !signedIn) {
@@ -38,6 +38,9 @@ export async function proxy(req: NextRequest) {
     url.searchParams.set('callbackUrl', pathname + search);
     return withHeaders(NextResponse.redirect(url));
   }
+  // No landing page: the root is the dashboard when signed in and the sign-in page otherwise.
+  if (pathname === '/')
+    return withHeaders(NextResponse.redirect(new URL(signedIn ? '/dashboard' : '/login', req.nextUrl)));
   if (pathname === '/login' && signedIn)
     return withHeaders(NextResponse.redirect(new URL('/dashboard', req.nextUrl)));
 

@@ -9,7 +9,7 @@ interface ModalProps {
   onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -52,8 +52,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       )}
     >
       {open && (
-        <div className="grid max-h-[85dvh] grid-rows-[auto_1fr_auto]">
-          <header className="flex items-start justify-between gap-4 border-b px-5 py-4">
+        <div className="flex max-h-[85dvh] flex-col">
+          <header
+            className={cn(
+              'flex shrink-0 items-start justify-between gap-4 px-5 py-4',
+              children && 'border-b',
+            )}
+          >
             <div>
               <h2 id={titleId} className="text-base font-semibold">
                 {title}
@@ -73,9 +78,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               <X className="size-4" aria-hidden />
             </button>
           </header>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          {children && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>}
           {footer && (
-            <footer className="flex flex-wrap justify-end gap-2 border-t px-5 py-3">{footer}</footer>
+            <footer
+              className={cn('flex shrink-0 flex-wrap justify-end gap-2 px-5 py-3', children && 'border-t')}
+            >
+              {footer}
+            </footer>
           )}
         </div>
       )}
