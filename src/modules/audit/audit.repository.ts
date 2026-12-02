@@ -24,7 +24,7 @@ export const auditRepository = {
     }),
 
   list: (query: ListQuery) =>
-    new QueryBuilder(prisma.auditLog, { dialect: 'postgresql' })
+    new QueryBuilder(prisma.auditLog)
       .search({ searchText: query.q, fields: ['action', 'target'] })
       .sortBy({ sortBy: 'createdAt', sortOrder: query.order })
       .paginate({ page: query.page, limit: query.limit })

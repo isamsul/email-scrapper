@@ -4,7 +4,13 @@ import { AppError } from '@/server/errors';
 import type { PageMeta, Paginated } from '@/server/http/contract';
 import { hashPassword, verifyPassword } from '@/server/security/password';
 import { usersRepository } from './users.repository';
-import type { ChangePasswordInput, CreateUserInput, UpdateUserInput, UserListQuery } from './users.schema';
+import type {
+  ChangePasswordInput,
+  CreateUserInput,
+  UpdateProfileInput,
+  UpdateUserInput,
+  UserListQuery,
+} from './users.schema';
 import type { SessionUser, UserDto } from './users.types';
 
 type Row = NonNullable<Awaited<ReturnType<typeof usersRepository.findById>>>;
@@ -61,6 +67,18 @@ export const usersService = {
       actorId: actor.id,
       action: 'user.update',
       target: `user:${id}`,
+      meta: { ...input },
+      ip,
+    });
+    return toDto(user);
+  },
+
+  async updateProfile(input: UpdateProfileInput, actor: SessionUser, ip: string): Promise<UserDto> {
+    const user = await usersRepository.update(actor.id, input);
+    await auditService.record({
+      actorId: actor.id,
+      action: 'user.update_profile',
+      target: `user:${actor.id}`,
       meta: { ...input },
       ip,
     });

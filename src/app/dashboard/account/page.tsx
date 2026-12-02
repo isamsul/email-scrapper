@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDateTime } from '@/lib/format';
+import { ProfileForm } from '@/modules/users/components/profile-form';
 import { ChangePasswordForm } from '@/modules/users/components/change-password-form';
 import { SignOutEverywhere } from '@/modules/users/components/sign-out-everywhere';
 import { getMe } from '@/modules/users/users.queries';
@@ -30,6 +31,17 @@ export default async function AccountPage() {
           </CardContent>
         </Card>
         <div className="grid gap-6">
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Profile</CardTitle>
+                <CardDescription>Your name and the email you sign in with.</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ProfileForm name={me.name} email={me.email} />
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <div>

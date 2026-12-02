@@ -1,9 +1,17 @@
 'use client';
 
-import { ArrowDown, ArrowUp, RotateCcw, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pause, Play, RotateCcw, Square, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/shared/action-button';
 import { Tooltip } from '@/components/ui/tooltip';
-import { cancelJobAction, requeueJobAction, setJobPriorityAction } from '../jobs.actions';
+import { useIsAdmin } from '@/providers/auth-provider';
+import {
+  cancelJobAction,
+  deleteJobAction,
+  pauseJobAction,
+  requeueJobAction,
+  resumeJobAction,
+  setJobPriorityAction,
+} from '../jobs.actions';
 import type { JobStatusValue } from '../jobs.types';
 
 interface JobActionsProps {
@@ -48,32 +56,93 @@ function PriorityControls({ id, priority }: { id: number; priority: number }) {
   );
 }
 
+/** Removes an ended job from the history (admins only); the list and its results are kept. */
+function DeleteJobButton({ id }: { id: number }) {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) return null;
+  return (
+    <Tooltip content="Delete job" align="end">
+      <ActionButton
+        size="icon-sm"
+        variant="ghost"
+        className="text-destructive hover:bg-destructive-soft"
+        aria-label="Delete job"
+        confirm="Delete this job from the history? The list and its results are kept."
+        confirmLabel="Delete job"
+        confirmDestructive
+        action={() => deleteJobAction(id)}
+      >
+        <Trash2 aria-hidden />
+      </ActionButton>
+    </Tooltip>
+  );
+}
+
+function CancelButton({ id, status }: { id: number; status: JobStatusValue }) {
+  return (
+    <Tooltip content="Cancel" align="end">
+      <ActionButton
+        size="icon-sm"
+        variant="ghost"
+        className="text-destructive hover:bg-destructive-soft"
+        aria-label="Cancel"
+        action={() => cancelJobAction(id)}
+        confirmLabel="Stop job"
+        confirmDestructive
+        confirm={
+          status === 'RUNNING'
+            ? 'Stop this job? Sites in progress are not stored and the job ends.'
+            : undefined
+        }
+      >
+        <Square aria-hidden />
+      </ActionButton>
+    </Tooltip>
+  );
+}
+
 export function JobActions({ id, status, priority }: JobActionsProps) {
-  if (status === 'QUEUED' || status === 'RUNNING') {
+  if (status === 'QUEUED' || status === 'RUNNING' || status === 'PAUSED') {
     return (
       <span className="inline-flex items-center gap-2">
         {status === 'QUEUED' && <PriorityControls id={id} priority={priority} />}
-        <ActionButton
-          size="sm"
-          variant="outline"
-          action={() => cancelJobAction(id)}
-          confirm={
-            status === 'RUNNING'
-              ? 'Stop this job? Sites in progress are not stored and the job ends.'
-              : undefined
-          }
-        >
-          <Square aria-hidden /> Cancel
-        </ActionButton>
+        {status === 'PAUSED' ? (
+          <Tooltip content="Resume">
+            <ActionButton
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Resume"
+              action={() => resumeJobAction(id)}
+            >
+              <Play aria-hidden />
+            </ActionButton>
+          </Tooltip>
+        ) : (
+          <Tooltip content="Pause">
+            <ActionButton size="icon-sm" variant="ghost" aria-label="Pause" action={() => pauseJobAction(id)}>
+              <Pause aria-hidden />
+            </ActionButton>
+          </Tooltip>
+        )}
+        <CancelButton id={id} status={status} />
       </span>
     );
   }
-  if (status === 'FAILED' || status === 'CANCELLED') {
-    return (
-      <ActionButton size="sm" variant="outline" action={() => requeueJobAction(id)}>
-        <RotateCcw aria-hidden /> Run again
-      </ActionButton>
-    );
-  }
-  return null;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {(status === 'FAILED' || status === 'CANCELLED') && (
+        <Tooltip content="Run again">
+          <ActionButton
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Run again"
+            action={() => requeueJobAction(id)}
+          >
+            <RotateCcw aria-hidden />
+          </ActionButton>
+        </Tooltip>
+      )}
+      <DeleteJobButton id={id} />
+    </span>
+  );
 }

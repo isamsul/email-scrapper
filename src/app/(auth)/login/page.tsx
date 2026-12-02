@@ -6,7 +6,6 @@ import { LoginForm } from '@/modules/auth/components/login-form';
 export const metadata: Metadata = {
   title: 'Sign in',
   description: 'Sign in to upload website lists, follow scrape jobs and export emails.',
-  alternates: { canonical: '/login' },
 };
 
 function FormSkeleton() {

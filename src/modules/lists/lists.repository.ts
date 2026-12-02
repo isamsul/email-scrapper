@@ -33,7 +33,7 @@ export interface NewSite {
 export const listsRepository = {
   /** query-builder-prisma types nested selects structurally as `unknown`; the rows are exactly ListRow. */
   list: (q: ListListQuery): Promise<ListPage> =>
-    new QueryBuilder(prisma.list, { dialect: 'postgresql' })
+    new QueryBuilder(prisma.list)
       .search({ searchText: q.q, fields: ['name', 'sourceFile'] })
       .filter({ categoryId: q.categoryId, status: q.status })
       .sortBy({ sortBy: pickSort(q.sort, LIST_SORT, 'createdAt'), sortOrder: q.order })
@@ -47,7 +47,7 @@ export const listsRepository = {
     prisma.listSite.groupBy({ by: ['state'], where: { listId }, _count: { _all: true } }),
 
   sites: (listId: number, q: SiteListQuery) =>
-    new QueryBuilder(prisma.listSite, { dialect: 'postgresql' })
+    new QueryBuilder(prisma.listSite)
       .where({ listId })
       .search({ searchText: q.q, fields: ['url', 'business', 'inputName'] })
       .filter({ state: q.state })
@@ -70,7 +70,7 @@ export const listsRepository = {
       .executeWithMeta(),
 
   emails: (listId: number, q: EmailListQuery) =>
-    new QueryBuilder(prisma.listEmail, { dialect: 'postgresql' })
+    new QueryBuilder(prisma.listEmail)
       .where({ listId })
       .search({ searchText: q.q, fields: ['email', 'name', 'website'] })
       .sortBy({ sortBy: 'position', sortOrder: q.order })

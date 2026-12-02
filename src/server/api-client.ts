@@ -41,7 +41,7 @@ async function forwardedHeaders(): Promise<Headers> {
 /**
  * The server-side client of this app's own REST API. Server Components read through it and Server Actions
  * write through it, so every read and write passes the API's validation, auth and error handling
- * (architecture.md, ADR-001). Never imported by client code.
+ * (ARCHITECTURE.md, ADR-001). Never imported by client code.
  */
 export async function api<T>(path: string, req: ApiRequest = {}): Promise<ApiResult<T>> {
   const h = await forwardedHeaders();

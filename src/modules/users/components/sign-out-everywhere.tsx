@@ -12,6 +12,8 @@ export function SignOutEverywhere() {
     <ActionButton
       variant="outline"
       confirm="Sign out on every device, including this one (within a few minutes)?"
+      confirmLabel="Sign out everywhere"
+      confirmDestructive
       action={() => signOutEverywhereAction(user.id)}
     >
       <LogOut aria-hidden /> Sign out everywhere

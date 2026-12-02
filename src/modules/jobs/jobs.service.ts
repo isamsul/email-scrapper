@@ -85,12 +85,32 @@ export const jobsService = {
     return this.get(id);
   },
 
+  /** Pauses a queued or running job; a running one is stopped by its worker and resumes from its stored sites. */
+  async pause(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
+    const res = await jobsRepository.pause(id);
+    if (!res) throw AppError.conflict('Only queued or running jobs can be paused.');
+    if (res.wasRunning) await notify(CHANNELS.control, { pause: id });
+    await notify(CHANNELS.events, { listId: res.listId, jobId: id });
+    await auditService.record({ actorId: actor.id, action: 'job.pause', target: `job:${id}`, ip });
+    return this.get(id);
+  },
+
+  async resume(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
+    const res = await jobsRepository.resume(id);
+    if (!res) throw AppError.conflict('Only paused jobs can be resumed.');
+    await notify(CHANNELS.jobs, { jobId: id });
+    await notify(CHANNELS.events, { listId: res.listId, jobId: id });
+    await auditService.record({ actorId: actor.id, action: 'job.resume', target: `job:${id}`, ip });
+    return this.get(id);
+  },
+
   /** Runs a failed or cancelled job again as a new job of the same kind. */
   async requeue(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
     const j = await this.get(id);
     if (j.status !== 'FAILED' && j.status !== 'CANCELLED')
       throw AppError.conflict('Only failed or cancelled jobs can run again.');
-    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape: false }, actor, ip);
+    const rescrape = await jobsRepository.wasRescrape(id); // a plain requeue of a re-scrape would crawl nothing
+    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape }, actor, ip);
   },
 
   async setPriority(id: number, priority: number, actor: SessionUser, ip: string): Promise<JobDto> {
@@ -104,6 +124,21 @@ export const jobsService = {
       ip,
     });
     return this.get(id);
+  },
+
+  /** Removes an ended job from the history; the list and its results are kept. */
+  async delete(id: number, actor: SessionUser, ip: string): Promise<void> {
+    const j = await this.get(id);
+    const res = await jobsRepository.deleteEnded(id);
+    if (!res.count) throw AppError.conflict('Cancel this job before deleting it.');
+    await auditService.record({
+      actorId: actor.id,
+      action: 'job.delete',
+      target: `job:${id}`,
+      meta: { listId: j.listId, kind: j.kind },
+      ip,
+    });
+    await notify(CHANNELS.events, { listId: j.listId, jobId: id });
   },
 
   async activeJobId(listId: number): Promise<number | null> {

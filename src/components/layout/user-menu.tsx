@@ -2,6 +2,7 @@ import { LogOut, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Disclosure } from '@/components/ui/disclosure';
 import { logoutAction } from '@/modules/auth/auth.actions';
 import { getSessionUser } from '@/modules/auth/session';
 
@@ -10,11 +11,12 @@ export async function UserMenu() {
   const user = await getSessionUser();
   if (!user) return null;
   return (
-    <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full p-0.5 pr-2 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <Avatar name={user.name} size="sm" />
-        <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">{user.name}</span>
-      </summary>
+    <Disclosure
+      className="group relative"
+      summaryLabel={`Account menu: ${user.name}`}
+      summaryClassName="flex cursor-pointer list-none items-center rounded-full p-0.5 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+      summary={<Avatar name={user.name} size="sm" />}
+    >
       <div className="absolute right-0 z-40 mt-2 w-60 rounded-lg border bg-surface-raised p-1 shadow-md motion-safe:animate-scale-in">
         <div className="border-b px-3 py-2">
           <p className="truncate text-sm font-medium">{user.name}</p>
@@ -38,6 +40,6 @@ export async function UserMenu() {
           </button>
         </form>
       </div>
-    </details>
+    </Disclosure>
   );
 }

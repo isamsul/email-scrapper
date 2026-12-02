@@ -35,7 +35,7 @@ function assertSameOrigin(req: NextRequest): void {
   if (!UNSAFE.has(req.method) || req.headers.get('x-api-client') === 'server') return;
   const origin = req.headers.get('origin');
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
-  if (origin && host && new URL(origin).host === host) return;
+  if (origin && host && URL.canParse(origin) && new URL(origin).host === host) return; // `Origin: null` fails the parse
   throw AppError.forbidden('Cross-site requests are not allowed.');
 }
 

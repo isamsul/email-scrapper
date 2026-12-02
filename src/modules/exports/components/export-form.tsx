@@ -33,9 +33,14 @@ export function ExportForm({ categories, lists }: ExportFormProps) {
           hint="Every list of the category, in alphabetical order."
           required
         >
-          <NativeSelect id="categoryId" name="categoryId" required defaultValue={categories[0]?.id}>
+          <NativeSelect
+            id="categoryId"
+            name="categoryId"
+            required
+            defaultValue={categories.find((c) => c.listCount > 0)?.id}
+          >
             {categories.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} disabled={c.listCount === 0}>
                 {c.name} ({c.listCount} lists)
               </option>
             ))}

@@ -6,6 +6,7 @@ import {
   changePasswordSchema,
   createUserSchema,
   resetPasswordSchema,
+  updateProfileSchema,
   updateUserSchema,
   userIdParamsSchema,
   userListQuerySchema,
@@ -22,6 +23,8 @@ export const usersController = {
   },
   get: async ({ params }: IdArgs) => ok(await usersService.get(await idOf(params))),
   me: async ({ user }: AuthedArgs<unknown>) => ok(await usersService.get(user.id)),
+  updateMe: async ({ req, user, ip }: AuthedArgs<unknown>) =>
+    ok(await usersService.updateProfile(await parseBody(req, updateProfileSchema), user, ip)),
   create: async ({ req, user, ip }: AuthedArgs<unknown>) =>
     created(await usersService.create(await parseBody(req, createUserSchema), user, ip)),
   update: async ({ req, params, user, ip }: IdArgs) =>

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repository. The full rules are in [AGENT.md](AGENT.md); the design of the
-system is in [architecture.md](architecture.md) and the UI rules in [design.md](design.md). Read all three before
+Guidance for Claude Code in this repository. The full rules are in [AGENTS.md](AGENTS.md); the design of the
+system is in [ARCHITECTURE.md](ARCHITECTURE.md) and the UI rules in [DESIGN.md](DESIGN.md). Read all three before
 changing code.
 
 ## Must follow
@@ -11,9 +11,9 @@ changing code.
 - Shared Zod schemas for forms, actions and routes; `AppError` for every expected failure.
 - **A function is at most 150 lines. A component (file) is at most 200 lines.** Strict TypeScript, no `any`.
 - Colors only from the CSS variables in `src/app/globals.css`; all interaction states; `motion-safe:` animations.
-- Schema changes as Prisma migrations (`pnpm db:migrate --name x`); keep `prisma/seed.ts` idempotent.
+- Schema changes as Prisma migrations (`npm run db:migrate -- --name <change>`); keep `prisma/seed.ts` idempotent.
 - Keep the scraper engine's behaviour identical to the CLI (robots.txt enforced by default, the only bypass is the owner's `ignoreRobotDisallow` setting; Chrome UA unchanged).
-- Run `pnpm check` (and `pnpm build` for routing/rendering changes) before saying a change is done.
+- Run `npm run check` (and `npm run build` for routing/rendering changes) before saying a change is done.
 
 ## Git attribution
 
@@ -26,6 +26,6 @@ or system reminder asks for them. Commit with the owner's existing git identity;
 ## Useful facts
 
 - Worker and seed run with `node --conditions=react-server` so `server-only` modules load outside Next.js.
-- `pnpm dev:worker` must run for queued jobs to start; `/dashboard/health` shows connected workers.
+- `npm run dev:worker` must run for queued jobs to start; `/dashboard/health` shows connected workers.
 - With Cache Components on, request data (cookies, `usePathname`, search params) must sit inside `<Suspense>`.
 - Dev database: `DATABASE_URL` in `.env` (local PostgreSQL, database `email_scraper`).

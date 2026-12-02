@@ -8,9 +8,18 @@ import { JOB_KIND_LABEL, type JobDto } from '../jobs.types';
 import { JobActions } from './job-actions';
 
 /** Jobs with their live progress. Server-rendered; only the action buttons are client components. */
-export function JobsTable({ jobs, caption = 'Scrape jobs' }: { jobs: JobDto[]; caption?: string }) {
+interface JobsTableProps {
+  jobs: JobDto[];
+  caption?: string;
+  /** Overrides the scroll wrapper's classes (the Overview shows a short list and lets the page scroll). */
+  wrapperClassName?: string;
+  /** Fill the remaining page height (jobs page). */
+  fill?: boolean;
+}
+
+export function JobsTable({ jobs, caption = 'Scrape jobs', wrapperClassName, fill }: JobsTableProps) {
   return (
-    <Table caption={caption}>
+    <Table caption={caption} wrapperClassName={wrapperClassName} fill={fill}>
       <THead>
         <Tr>
           <Th>List</Th>

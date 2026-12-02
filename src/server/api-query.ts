@@ -12,9 +12,10 @@ export async function apiQuery<T>(path: string, req?: ApiRequest): Promise<ApiRe
     return await api<T>(path, req);
   } catch (err) {
     if (isAppError(err)) {
-      if (err.code === 'UNAUTHORIZED') redirect('/login');
+      if (err.code === 'UNAUTHORIZED') redirect('/login?expired=1'); // the proxy clears the stale cookie there
       if (err.code === 'FORBIDDEN') forbidden();
-      if (err.code === 'NOT_FOUND') notFound();
+      // A hand-edited ?page=abc or ?status=FOO: the page does not exist, which beats a crash page.
+      if (err.code === 'NOT_FOUND' || err.code === 'VALIDATION_ERROR') notFound();
     }
     throw err;
   }

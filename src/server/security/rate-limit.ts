@@ -13,7 +13,7 @@ export interface RateLimiter {
 }
 
 /**
- * Sliding-window limiter in memory (one web process; see architecture.md ADR-006). Old entries are swept
+ * Sliding-window limiter in memory (one web process; see ARCHITECTURE.md ADR-006). Old entries are swept
  * every minute so memory stays bounded.
  */
 export function createRateLimiter(limit: number, windowMs: number): RateLimiter {
@@ -43,7 +43,13 @@ export function createRateLimiter(limit: number, windowMs: number): RateLimiter 
   };
 }
 
-const globalLimiters = globalThis as unknown as { loginLimiter?: RateLimiter };
+const globalLimiters = globalThis as unknown as { loginLimiter?: RateLimiter; accountLimiter?: RateLimiter };
 
 /** 5 failed sign-ins per 15 minutes per IP + email. */
 export const loginLimiter: RateLimiter = (globalLimiters.loginLimiter ??= createRateLimiter(5, 15 * 60_000));
+
+/** 20 sign-in attempts per 15 minutes per email, whatever the address (guards against spraying from many IPs). */
+export const accountLimiter: RateLimiter = (globalLimiters.accountLimiter ??= createRateLimiter(
+  20,
+  15 * 60_000,
+));

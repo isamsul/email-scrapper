@@ -25,7 +25,7 @@ export function ThemeToggle() {
   const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length]!;
   const Icon = ICON[current];
   return (
-    <Tooltip content={`${LABEL[current]} (switch to ${LABEL[next].toLowerCase()})`} side="bottom">
+    <Tooltip content={`${LABEL[current]} (switch to ${LABEL[next].toLowerCase()})`} side="bottom" align="end">
       <button
         type="button"
         onClick={() => setTheme(next)}

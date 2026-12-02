@@ -2,8 +2,19 @@
 
 import { cn } from 'cn';
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
+import { anchorBelow, useCloseOnViewportChange } from '@/hooks/use-anchored-position';
 import { inputClass } from './input';
+
+const LIST_MAX_HEIGHT = 256; // max-h-64
 
 export interface SelectOption<V extends string> {
   value: V;
@@ -49,7 +60,18 @@ export function Select<V extends string>({
     ),
   );
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [listStyle, setListStyle] = useState<CSSProperties>();
   const selected = options.find((o) => o.value === value);
+
+  const close = useCallback(() => setOpen(false), []);
+  // The list is position: fixed (measured on open), so a scrolling ancestor such as a table never clips it.
+  const openList = () => {
+    if (buttonRef.current) setListStyle(anchorBelow(buttonRef.current, LIST_MAX_HEIGHT));
+    setOpen(true);
+  };
+  useCloseOnViewportChange(open, close, listRef);
 
   useEffect(() => {
     if (!open) return;
@@ -59,6 +81,10 @@ export function Select<V extends string>({
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, [open]);
+
+  useEffect(() => {
+    if (open) document.getElementById(`${baseId}-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, baseId]);
 
   const move = (dir: 1 | -1) => {
     for (let i = 1; i <= options.length; i++) {
@@ -75,12 +101,12 @@ export function Select<V extends string>({
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) setOpen(true);
+      if (!open) openList();
       else move(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (open) pick(active);
-      else setOpen(true);
+      else openList();
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       setOpen(false);
@@ -99,6 +125,7 @@ export function Select<V extends string>({
   return (
     <div ref={rootRef} className={cn('relative', className)}>
       <button
+        ref={buttonRef}
         id={baseId}
         type="button"
         role="combobox"
@@ -108,7 +135,7 @@ export function Select<V extends string>({
         aria-activedescendant={open ? `${baseId}-opt-${active}` : undefined}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : openList())}
         onKeyDown={onKey}
         className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left')}
         {...aria}
@@ -126,10 +153,12 @@ export function Select<V extends string>({
       </button>
       {open && (
         <ul
+          ref={listRef}
           id={`${baseId}-list`}
           role="listbox"
           tabIndex={-1}
-          className="absolute z-40 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-surface-raised p-1 shadow-md motion-safe:animate-scale-in"
+          style={listStyle}
+          className="z-40 max-h-64 overflow-auto rounded-md border bg-surface-raised p-1 shadow-md motion-safe:animate-scale-in"
         >
           {options.map((o, i) => (
             <li

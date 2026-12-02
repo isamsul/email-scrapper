@@ -93,6 +93,13 @@ export function hostGapMs(hostname: string): number {
   return Math.max(crawlDelay.get(host) ?? 0, backoff.get(host) ?? 0);
 }
 
+/** Forgets per-server limiters and the rate-limit warnings (the worker calls this between runs, see caches.ts). */
+export function clearHostState(): void {
+  hostLimits.clear();
+  warnedRateLimited.clear();
+  resetHostPacing();
+}
+
 /** Forgets all per-server pacing (tests only: every local test server is 127.0.0.1). */
 export function resetHostPacing(): void {
   crawlDelay.clear();

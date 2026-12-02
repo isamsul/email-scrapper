@@ -59,7 +59,7 @@ export default async function OverviewPage() {
           </Link>
         </CardHeader>
         {jobs.length ? (
-          <JobsTable jobs={jobs} caption="Recent jobs" />
+          <JobsTable jobs={jobs} caption="Recent jobs" wrapperClassName="max-h-none" />
         ) : (
           <CardContent>
             <EmptyState

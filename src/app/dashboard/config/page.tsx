@@ -12,7 +12,7 @@ export default async function ConfigPage() {
     <>
       <PageHeader
         title="Scraper configuration"
-        description="Global settings every job uses. A running job keeps the settings it started with. robots.txt is always respected."
+        description="Global settings every job uses. A running job keeps the settings it started with. robots.txt is respected by default."
       />
       <ConfigForm config={config} canEdit={user?.role === 'ADMIN'} />
     </>

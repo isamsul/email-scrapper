@@ -4,8 +4,8 @@ The email scraper as a full-stack Next.js 16 application: users upload CSV lists
 worker crawls every site (the same engine as the command-line scraper) and the emails found are exported as
 CSV. One codebase, two processes: **web** (Next.js) and **worker** (Node.js), sharing one PostgreSQL database.
 
-Design rules for the UI are in [design.md](design.md). Working rules for people and AI agents are in
-[AGENT.md](AGENT.md) / [CLAUDE.md](CLAUDE.md).
+Design rules for the UI are in [DESIGN.md](DESIGN.md). Working rules for people and AI agents are in
+[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md).
 
 ## 1. Stack
 
@@ -71,14 +71,13 @@ worker/main.ts ─► modules/scraper/worker (queue loop, job pipeline) ─► s
 ```
 src/
   app/                         routes only (pages, layouts, route handlers, metadata files)
-    (marketing)/               landing page with header and footer (static)
     (auth)/login/              sign-in (static shell)
     dashboard/                 signed-in area (static shell + streamed data)
     api/v1/**                  versioned REST API
     api/auth/[...nextauth]     Auth.js
     api/health                 liveness + readiness
-    robots.ts sitemap.ts manifest.ts opengraph-image.tsx icon.svg
-  modules/<feature>/           auth, users, categories, lists, jobs, config, exports, audit, health, dashboard, targets
+    robots.ts manifest.ts icon.svg
+  modules/<feature>/           auth, users, categories, lists, jobs, config, exports, audit, health, dashboard
     <feature>.schema.ts        Zod schemas + inferred types (single source of truth)
     <feature>.types.ts         DTOs returned by the API
     <feature>.repository.ts    data access
@@ -132,26 +131,26 @@ scripts/                       build-worker.mjs, import-sqlite.ts
   (with the fields), `P2025`/`P2001` → 404, `P2003`/`P2014` → 409, `P2000`/`P2006`/`P2007`/`P2011`/`P2012` → 400,
   `P1001`/`P1002`/`P1017`/`P2024`/initialization → 503.
 
-| Method    | Path                                                                                                      | Access                                                    |
-| --------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| GET/POST  | `/users`                                                                                                  | admin                                                     |
-| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                  | admin                                                     |
-| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                               | self or admin                                             |
-| GET       | `/users/me` · PUT `/users/me/password`                                                                    | user                                                      |
-| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                          | user                                                      |
-| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                        | user                                                      |
-| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                    | user                                                      |
-| DELETE    | `/lists/:id`                                                                                              | admin                                                     |
-| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/requeue` · GET `/jobs/counts` | user                                                      |
-| GET/PUT   | `/config` (PUT: admin)                                                                                    | user                                                      |
-| GET       | `/exports/csv?lists=1,2                                                                                   | categoryId=3&unique=1&include=.au&exclude=.gov&generic=1` | user |
-| GET       | `/events` (Server-Sent Events) · `/stats`                                                                 | user                                                      |
-| GET       | `/api/health`                                                                                             | public                                                    |
+| Method    | Path                                                                                                                                                                                      | Access                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| GET/POST  | `/users`                                                                                                                                                                                  | admin                                                     |
+| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                  | admin                                                     |
+| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                               | self or admin                                             |
+| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                    | user                                                      |
+| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                          | user                                                      |
+| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                        | user                                                      |
+| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                    | user                                                      |
+| DELETE    | `/lists/:id`                                                                                                                                                                              | admin                                                     |
+| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts` | user                                                      |
+| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                    | user                                                      |
+| GET       | `/exports/csv?lists=1,2                                                                                                                                                                   | categoryId=3&unique=1&include=.au&exclude=.gov&generic=1` | user |
+| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                 | user                                                      |
+| GET       | `/api/health`                                                                                                                                                                             | public                                                    |
 
 ## 6. Database
 
 PostgreSQL through Prisma 7 (`prisma/schema.prisma`). Every schema change is a reviewed migration in
-`prisma/migrations` (`pnpm db:migrate --name x` in development, `prisma migrate deploy` on start in Docker).
+`prisma/migrations` (`npm run db:migrate -- --name <change>` in development, `prisma migrate deploy` on start in Docker).
 Partial, BRIN and check constraints are hand-written at the end of the migration SQL.
 
 | Table            | Holds                                                                                                                                            | Key / indexes                                                                                                               |
@@ -224,8 +223,8 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 
 ## 8. Rendering, data fetching and live updates
 
-- Every page is a Server Component. `cacheComponents: true` (Partial Prerendering): the marketing and login pages
-  are fully static; dashboard pages prerender a static shell (sidebar, top bar, skeleton) and stream the data in
+- Every page is a Server Component. `cacheComponents: true` (Partial Prerendering): the login page
+  is fully static (`/` redirects to it, or to the dashboard when signed in); dashboard pages prerender a static shell (sidebar, top bar, skeleton) and stream the data in
   behind Suspense. Nothing user-specific is cached on the server.
 - Reads: `*.queries.ts` → `apiQuery()` → `/api/v1` (forwarding the cookie). 401 → redirect to /login,
   403 → `forbidden()`, 404 → `notFound()`.
@@ -271,12 +270,17 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 
 ## 11. Deployment and memory budget (2 GB)
 
-| Service                  | Limit   | Notes                                                          |
-| ------------------------ | ------- | -------------------------------------------------------------- |
-| db (postgres:18-alpine)  | 384 MB  | shared_buffers 96 MB, work_mem 4 MB, max_connections 40        |
-| migrate (one-shot)       | —       | `prisma migrate deploy` + seed, then exits                     |
-| web (Next standalone)    | 448 MB  | `--max-old-space-size=320`, non-root                           |
-| worker (Node + Chromium) | 1.15 GB | `--max-old-space-size=512`; defaults: 6 sites, 2 browser pages |
+| Service                  | Limit   | Notes                                                              |
+| ------------------------ | ------- | ------------------------------------------------------------------ |
+| db (postgres:18-alpine)  | 384 MB  | shared_buffers 96 MB, work_mem 4 MB, max_connections 40            |
+| migrate (one-shot)       | 384 MB  | `prisma migrate deploy` + seed, then exits (before web and worker) |
+| web (Next standalone)    | 448 MB  | `--max-old-space-size=320`, non-root                               |
+| worker (Node + Chromium) | 1152 MB | `--max-old-space-size=512`; defaults: 6 sites, 2 browser pages     |
+
+Running services: 384 + 448 + 1152 = 1984 MiB. `memswap_limit` equals `mem_limit` everywhere (no swap, so the
+2 GB cap is hard). The config bounds (sites ≤ 12, requests per site ≤ 6, browser pages ≤ 3, lists ≤ 2) keep the
+worker inside its container; the worker clamps stored values the same way. Container logs rotate (20 MB × 5) and
+the worker runs with `init: true` so Chromium's orphaned children are reaped.
 
 One process per container with restart policies and healthchecks; pm2 is only for running without Docker
 (`ecosystem.config.cjs`, `max_memory_restart`). Scale out by running more worker containers (SKIP LOCKED makes
@@ -316,7 +320,7 @@ that safe); run several web containers behind a load balancer once the rate limi
 - [ ] No client-side API calls: reads in Server Components (`*.queries.ts`), writes through Server Actions (`*.actions.ts`).
 - [ ] Forms use react-hook-form with the shared Zod schema (`useZodForm`), show field-level and form-level errors (`applyActionResult`), and handle loading, success (toast) and error states.
 - [ ] Every component is reusable, strictly typed, under 200 lines; every function under 150 lines.
-- [ ] Colors come from the CSS variables (design.md) and work in light and dark themes. No hard-coded colors.
+- [ ] Colors come from the CSS variables (DESIGN.md) and work in light and dark themes. No hard-coded colors.
 - [ ] Every interactive element has hover, focus-visible, active and disabled states.
 - [ ] The layout is responsive and checked from 360 px to desktop.
 - [ ] Semantic HTML (header, nav, main, section, footer, headings in order, tables for tabular data).
@@ -350,6 +354,6 @@ that safe); run several web containers behind a load balancer once the rate limi
 
 ### Definition of done
 
-A feature is done when both checklists are satisfied, this file and design.md are updated if the change affects
+A feature is done when both checklists are satisfied, this file and DESIGN.md are updated if the change affects
 them, and it is reviewed and merged with a conventional commit message that does not name Claude (or any AI) as
 author or co-author.

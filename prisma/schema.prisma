@@ -1,4 +1,4 @@
-// The email scraper's database. Design and storage decisions: architecture.md, "Database".
+// The email scraper's database. Design and storage decisions: ARCHITECTURE.md, "Database".
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
@@ -44,6 +44,7 @@ enum JobStatus {
   COMPLETED
   FAILED
   CANCELLED
+  PAUSED
 }
 
 model User {
@@ -193,6 +194,8 @@ model Page {
   gone         Boolean  @default(false) // a known 404/410
   fetchedAt    DateTime @map("fetched_at") @db.Timestamptz(3)
 
+  /// Age purges scan by fetch time; rows are appended roughly in time order, so BRIN is tiny and enough.
+  @@index([fetchedAt], map: "pages_fetched_at_brin", type: Brin)
   @@map("pages")
 }
 
@@ -230,5 +233,6 @@ model AuditLog {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([actorId])
+  @@index([createdAt], map: "audit_logs_created_at_brin", type: Brin)
   @@map("audit_logs")
 }

@@ -10,7 +10,7 @@ export const jobKindSchema = z.enum([
   'RETRY_CAPPED',
   'REBUILD',
 ]);
-export const jobStatusSchema = z.enum(['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED']);
+export const jobStatusSchema = z.enum(['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED', 'PAUSED']);
 
 export const enqueueJobSchema = z.object({
   listId: z.coerce.number().int().positive(),

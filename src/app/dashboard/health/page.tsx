@@ -18,7 +18,7 @@ export default async function HealthPage() {
       <PageHeader title="System health" description="The database, the workers and the queue." />
       {h.workers === 0 && (
         <Alert tone="warning" title="No worker is connected" className="mb-6">
-          Queued jobs wait until a worker runs (docker compose service “worker”, or pnpm start:worker).
+          Queued jobs wait until a worker runs (docker compose service “worker”, or npm run start:worker).
         </Alert>
       )}
       <section aria-label="Health" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

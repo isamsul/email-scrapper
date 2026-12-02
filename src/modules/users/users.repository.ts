@@ -20,7 +20,7 @@ const SORTABLE = ['createdAt', 'name', 'email', 'lastLoginAt'] as const;
 /** Data access for users. Nothing else reads or writes the users table. */
 export const usersRepository = {
   list(query: UserListQuery) {
-    return new QueryBuilder(prisma.user, { dialect: 'postgresql' })
+    return new QueryBuilder(prisma.user)
       .search({ searchText: query.q, fields: ['email', 'name'] })
       .filter({ role: query.role, active: query.active })
       .sortBy({ sortBy: pickSort(query.sort, SORTABLE, 'createdAt'), sortOrder: query.order })
@@ -43,13 +43,13 @@ export const usersRepository = {
   findSessionState: (id: string) =>
     prisma.user.findUnique({
       where: { id },
-      select: { active: true, sessionVersion: true, role: true, name: true },
+      select: { active: true, sessionVersion: true, role: true, name: true, email: true },
     }),
 
   create: (data: { email: string; name: string; role: Role; passwordHash: string }) =>
     prisma.user.create({ data, select: userSelect }),
 
-  update: (id: string, data: { name?: string; role?: Role; active?: boolean }) =>
+  update: (id: string, data: { name?: string; email?: string; role?: Role; active?: boolean }) =>
     prisma.user.update({ where: { id }, data, select: userSelect }),
 
   setPassword: (id: string, passwordHash: string) =>

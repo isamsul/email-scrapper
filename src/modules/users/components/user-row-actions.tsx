@@ -13,13 +13,14 @@ import { useDisclosure } from '@/hooks/use-disclosure';
 import { useToast } from '@/providers/toast-provider';
 import { resetPasswordAction, updateUserAction } from '../users.actions';
 import type { Role, UserDto } from '../users.types';
+import { EditUserDialog } from './edit-user-dialog';
 
 const ROLES = [
   { value: 'USER' as const, label: 'User' },
   { value: 'ADMIN' as const, label: 'Admin' },
 ];
 
-/** Role, active switch and password reset for one user row. */
+/** Edit, role, active switch and password reset for one user row. */
 export function UserRowActions({ user, self }: { user: UserDto; self: boolean }) {
   const [pending, start] = useTransition();
   const toast = useToast();
@@ -58,6 +59,7 @@ export function UserRowActions({ user, self }: { user: UserDto; self: boolean })
         disabled={pending || self}
         onCheckedChange={(active) => run(() => updateUserAction(user.id, { active }))}
       />
+      <EditUserDialog user={user} />
       <Button
         variant="ghost"
         size="icon-sm"

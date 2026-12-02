@@ -5,9 +5,9 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { formatRelative, hostOf } from '@/lib/format';
 import type { SiteDto } from '../lists.types';
 
-export function SitesTable({ rows }: { rows: SiteDto[] }) {
+export function SitesTable({ rows, fill }: { rows: SiteDto[]; fill?: boolean }) {
   return (
-    <Table caption="Websites of this list">
+    <Table caption="Websites of this list" fill={fill}>
       <THead>
         <Tr>
           <Th>Website</Th>
