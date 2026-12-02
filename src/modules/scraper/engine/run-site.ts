@@ -23,9 +23,9 @@ export function runSite(site: string, opts: CrawlOptions, from?: { prev: SiteRes
   return new Promise((resolve) => {
     const ctl = new AbortController();
     const signals = [stopSignal(), ...(cancel ? [cancel] : [])];
-    const onStop = () => ctl.abort();
+    const onStop = () => ctl.abort('stopped');
     for (const s of signals) {
-      if (s.aborted) ctl.abort();
+      if (s.aborted) ctl.abort('stopped');
       else s.addEventListener('abort', onStop, { once: true });
     }
     let settled = false;
@@ -40,7 +40,7 @@ export function runSite(site: string, opts: CrawlOptions, from?: { prev: SiteRes
     };
     const hard = setTimeout(() => {
       log.warn({ timeoutMs: limitMs }, `stopped after the ${Math.round(limitMs / 60_000)}-minute hard limit; keeping what it found`);
-      ctl.abort();
+      ctl.abort('hard-limit');
       grace = setTimeout(() => {
         log.warn({ graceMs: STOP_GRACE_MS }, `did not stop within ${STOP_GRACE_MS / 1000} s after the hard limit`);
         finish(partial ? { ...partial, error: partial.error ?? 'timeout' } : empty('timeout'));

@@ -109,7 +109,8 @@ export const jobsService = {
     const j = await this.get(id);
     if (j.status !== 'FAILED' && j.status !== 'CANCELLED')
       throw AppError.conflict('Only failed or cancelled jobs can run again.');
-    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape: false }, actor, ip);
+    const rescrape = await jobsRepository.wasRescrape(id); // a plain requeue of a re-scrape would crawl nothing
+    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape }, actor, ip);
   },
 
   async setPriority(id: number, priority: number, actor: SessionUser, ip: string): Promise<JobDto> {

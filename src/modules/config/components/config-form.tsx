@@ -66,7 +66,11 @@ export function ConfigForm({ config, canEdit }: { config: ScraperConfigDto; canE
         <CacheSection control={control} disabled={ro} />
         <CardFooter className="justify-between">
           <p className="text-xs text-muted-foreground">
-            Last saved {formatDateTime(config.updatedAt)} · version {config.version}
+            Last saved{' '}
+            <time dateTime={config.updatedAt} suppressHydrationWarning>
+              {formatDateTime(config.updatedAt)}
+            </time>{' '}
+            · version {config.version}
           </p>
           {canEdit && (
             <Button type="submit" loading={formState.isSubmitting} disabled={!formState.isDirty}>

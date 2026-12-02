@@ -33,7 +33,7 @@ type JobPage = { data: JobRow[]; meta: PageMeta };
 export const jobsRepository = {
   /** query-builder-prisma types nested selects structurally as `unknown`; the rows are exactly JobRow. */
   list: (q: JobListQuery): Promise<JobPage> =>
-    new QueryBuilder(prisma.scrapeJob, { dialect: 'postgresql' })
+    new QueryBuilder(prisma.scrapeJob)
       .filter({ status: q.status, listId: q.listId })
       .where(q.q ? { list: { name: { contains: q.q, mode: 'insensitive' } } } : {})
       .sortBy({ sortBy: pickSort(q.sort, SORTABLE, 'createdAt'), sortOrder: q.order })
@@ -42,6 +42,12 @@ export const jobsRepository = {
       .executeWithMeta() as Promise<JobPage>,
 
   findById: (id: number) => prisma.scrapeJob.findUnique({ where: { id }, select: jobSelect }),
+
+  /** Whether the job was a re-scrape of a finished list (its stored options carry `fresh`). */
+  async wasRescrape(id: number): Promise<boolean> {
+    const j = await prisma.scrapeJob.findUnique({ where: { id }, select: { options: true } });
+    return (j?.options as { fresh?: boolean } | null)?.fresh === true;
+  },
 
   /** Queues a job and marks its list QUEUED, in one transaction. The partial unique index refuses a second active job. */
   create: (data: {
@@ -67,10 +73,12 @@ export const jobsRepository = {
       const job = await tx.scrapeJob.findUnique({ where: { id }, select: { listId: true, status: true } });
       if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING' && job.status !== 'PAUSED'))
         return null;
-      await tx.scrapeJob.update({
-        where: { id },
+      // Guarded by status: a job that finished since the read above must not become CANCELLED.
+      const { count } = await tx.scrapeJob.updateMany({
+        where: { id, status: { in: ['QUEUED', 'RUNNING', 'PAUSED'] } },
         data: { status: 'CANCELLED', finishedAt: new Date(), lockedBy: null },
       });
+      if (count === 0) return null;
       const list = await tx.list.findUniqueOrThrow({ where: { id: job.listId }, select: { summary: true } });
       await tx.list.update({ where: { id: job.listId }, data: { status: list.summary ? 'DONE' : 'IDLE' } });
       return { listId: job.listId, wasRunning: job.status === 'RUNNING' };
@@ -86,10 +94,11 @@ export const jobsRepository = {
       const job = await tx.scrapeJob.findUnique({ where: { id }, select: { listId: true, status: true } });
       if (!job || (job.status !== 'QUEUED' && job.status !== 'RUNNING')) return null;
       const running = job.status === 'RUNNING';
-      await tx.scrapeJob.update({
-        where: { id },
+      const { count } = await tx.scrapeJob.updateMany({
+        where: { id, status: job.status }, // unchanged since the read: a job that just finished stays finished
         data: { status: 'PAUSED', lockedBy: null, ...(running ? { attempts: { decrement: 1 } } : {}) },
       });
+      if (count === 0) return null;
       const list = await tx.list.findUniqueOrThrow({ where: { id: job.listId }, select: { summary: true } });
       await tx.list.update({ where: { id: job.listId }, data: { status: list.summary ? 'DONE' : 'IDLE' } });
       return { listId: job.listId, wasRunning: running };

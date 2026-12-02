@@ -1,12 +1,21 @@
 # The whole stack in about 2 GB of memory (ARCHITECTURE.md, "Deployment and memory budget").
-#   cp .env.example .env   # set AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, POSTGRES_PASSWORD
+#   cp .env.example .env   # set APP_URL, AUTH_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, POSTGRES_PASSWORD
 #   docker compose up -d --build
+# Every setting comes from .env (defaults in ${...:-default}). Each container has mem_limit == memswap_limit, so the
+# limits are hard (no swap); the defaults total 384 + 448 + 1152 = 1984 MiB. The web port is bound to 127.0.0.1
+# by default: put Nginx (TLS) in front of it (README, "Nginx").
 name: email-scraper
 
 x-app-env: &app-env
   NODE_ENV: production
   DATABASE_URL: postgresql://${POSTGRES_USER:-scraper}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-email_scraper}?schema=public
   LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: '5'
 
 services:
   db:
@@ -41,8 +50,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    mem_limit: 384m
+    mem_limit: ${DB_MEM_LIMIT:-384m}
+    memswap_limit: ${DB_MEM_LIMIT:-384m}
     shm_size: 64m
+    logging: *logging
 
   migrate:
     build: { context: ., target: migrate }
@@ -50,38 +61,54 @@ services:
       <<: *app-env
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      SEED_RESET_ADMIN_PASSWORD: ${SEED_RESET_ADMIN_PASSWORD:-0}
     depends_on:
       db: { condition: service_healthy }
     restart: 'no'
+    mem_limit: ${MIGRATE_MEM_LIMIT:-384m} # runs and exits before web and worker start, so it never adds to their peak
+    memswap_limit: ${MIGRATE_MEM_LIMIT:-384m}
+    logging: *logging
 
   web:
     build: { context: ., target: web }
     restart: unless-stopped
     environment:
       <<: *app-env
-      APP_URL: ${APP_URL:-http://localhost:3000}
+      APP_URL: ${APP_URL:?set APP_URL (the public https URL)}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      AUTH_URL: ${AUTH_URL:-${APP_URL}}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-${APP_URL}}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      SESSION_MAX_AGE_HOURS: ${SESSION_MAX_AGE_HOURS:-8}
+      APP_VERSION: ${APP_VERSION:-1.0.0}
       INTERNAL_API_URL: http://127.0.0.1:3000
-      DB_POOL_MAX: 8
+      DB_POOL_MAX: ${WEB_DB_POOL_MAX:-8}
     ports:
-      - '${WEB_PORT:-3000}:3000'
+      - '${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000'
     depends_on:
       migrate: { condition: service_completed_successfully }
-    mem_limit: 448m
+    mem_limit: ${WEB_MEM_LIMIT:-448m}
+    memswap_limit: ${WEB_MEM_LIMIT:-448m}
+    logging: *logging
 
   worker:
     build: { context: ., target: worker }
     restart: unless-stopped
+    init: true # Node is PID 1 otherwise and never reaps Chromium's orphaned child processes
     environment:
       <<: *app-env
-      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
-      DB_POOL_MAX: 10
+      DB_POOL_MAX: ${WORKER_DB_POOL_MAX:-10}
+      WORKER_ID: ${WORKER_ID:-}
+      UV_THREADPOOL_SIZE: ${UV_THREADPOOL_SIZE:-16}
       SCRAPER_NO_SANDBOX: ${SCRAPER_NO_SANDBOX:-1} # the container is the boundary; set 0 only with a seccomp profile allowing user namespaces
     depends_on:
       migrate: { condition: service_completed_successfully }
-    mem_limit: 1152m
-    shm_size: 256m # Chromium needs more than Docker's default 64 MB /dev/shm
+    mem_limit: ${WORKER_MEM_LIMIT:-1152m}
+    memswap_limit: ${WORKER_MEM_LIMIT:-1152m}
+    shm_size: ${WORKER_SHM_SIZE:-256m} # Chromium needs more than Docker's default 64 MB /dev/shm
     stop_grace_period: 60s
+    logging: *logging
 
 volumes:
   pgdata:

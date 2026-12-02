@@ -15,6 +15,9 @@ let resolver: MxResolver = new Resolver({ timeout: 5_000, tries: 2 });
 const cache = new Map<string, Promise<boolean>>();
 const limit = pLimit(16);
 
+/** Forgets earlier answers (the worker calls this between runs, see caches.ts). */
+export const clearMxCache = (): void => cache.clear();
+
 /** Tests only: replaces the resolver (null restores the system one) and forgets earlier answers. */
 export function setMxResolver(r: MxResolver | null): void {
   resolver = r ?? new Resolver({ timeout: 5_000, tries: 2 });

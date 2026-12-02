@@ -1,5 +1,6 @@
 import 'server-only';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { configQueryBuilder } from 'query-builder-prisma';
 import { PrismaClient } from '@/generated/prisma/client';
 import { env } from './env';
 
@@ -13,6 +14,8 @@ function createClient(): PrismaClient {
     max: env().DB_POOL_MAX,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    keepAlive: true, // a half-open connection (DB failover, NAT drop) is noticed instead of hanging a query forever
+    keepAliveInitialDelayMillis: 10_000,
     application_name: process.env.SERVICE_NAME ?? 'web',
   });
   return new PrismaClient({ adapter });
@@ -33,6 +36,11 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(c) : value;
   },
 });
+
+// Global default for every QueryBuilder (the repositories' search/filter/pagination): PostgreSQL, so text search
+// uses `mode: 'insensitive'`. Set once at start-up, here, because every repository imports this module first.
+// Pure configuration (no connection), so it is safe at import time, unlike the client above.
+configQueryBuilder({ dialect: 'postgresql' });
 
 export type Db = PrismaClient;
 export type { Prisma } from '@/generated/prisma/client';

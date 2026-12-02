@@ -80,18 +80,24 @@ function DeleteJobButton({ id }: { id: number }) {
 
 function CancelButton({ id, status }: { id: number; status: JobStatusValue }) {
   return (
-    <ActionButton
-      size="sm"
-      variant="outline"
-      action={() => cancelJobAction(id)}
-      confirmLabel="Stop job"
-      confirmDestructive
-      confirm={
-        status === 'RUNNING' ? 'Stop this job? Sites in progress are not stored and the job ends.' : undefined
-      }
-    >
-      <Square aria-hidden /> Cancel
-    </ActionButton>
+    <Tooltip content="Cancel" align="end">
+      <ActionButton
+        size="icon-sm"
+        variant="ghost"
+        className="text-destructive hover:bg-destructive-soft"
+        aria-label="Cancel"
+        action={() => cancelJobAction(id)}
+        confirmLabel="Stop job"
+        confirmDestructive
+        confirm={
+          status === 'RUNNING'
+            ? 'Stop this job? Sites in progress are not stored and the job ends.'
+            : undefined
+        }
+      >
+        <Square aria-hidden />
+      </ActionButton>
+    </Tooltip>
   );
 }
 

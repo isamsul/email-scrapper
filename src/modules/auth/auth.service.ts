@@ -3,7 +3,7 @@ import { auditService } from '@/modules/audit';
 import { usersRepository } from '@/modules/users/users.repository';
 import { AppError } from '@/server/errors';
 import { dummyHash, verifyPassword } from '@/server/security/password';
-import { loginLimiter } from '@/server/security/rate-limit';
+import { accountLimiter, loginLimiter } from '@/server/security/rate-limit';
 import type { SessionUser } from '@/modules/users/users.types';
 
 export interface VerifiedUser extends SessionUser {
@@ -17,7 +17,10 @@ export interface VerifiedUser extends SessionUser {
 export async function verifyCredentials(email: string, password: string, ip: string): Promise<VerifiedUser> {
   const key = `${ip}:${email}`;
   const limit = loginLimiter.hit(key);
-  if (!limit.allowed) throw AppError.rateLimited(limit.retryAfterSec);
+  // A second, looser limit per email alone stops one account being guessed from many addresses.
+  const perAccount = accountLimiter.hit(email);
+  if (!limit.allowed || !perAccount.allowed)
+    throw AppError.rateLimited(Math.max(limit.retryAfterSec, perAccount.retryAfterSec));
 
   const user = await usersRepository.findByEmailWithHash(email);
   const valid = await verifyPassword(user?.passwordHash ?? (await dummyHash()), password);

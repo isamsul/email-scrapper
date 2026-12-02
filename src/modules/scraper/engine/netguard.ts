@@ -37,9 +37,13 @@ let resolver = systemResolver;
 const ADDR_TTL_MS = 10 * 60_000;
 const addrCache = new Map<string, { at: number; p: Promise<LookupAddress[]> }>();
 
+/** Forgets cached addresses (the worker calls this between runs, see caches.ts). */
+export const clearAddrCache = (): void => addrCache.clear();
+
 function resolve(host: string): Promise<LookupAddress[]> {
   const hit = addrCache.get(host);
   if (hit && Date.now() - hit.at < ADDR_TTL_MS) return hit.p;
+  if (addrCache.size >= 5_000) addrCache.clear();
   const p = resolver(host);
   addrCache.set(host, { at: Date.now(), p });
   p.catch(() => { if (addrCache.get(host)?.p === p) addrCache.delete(host); });

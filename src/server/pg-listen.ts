@@ -52,6 +52,7 @@ export class PgListener {
       connectionString: env().DATABASE_URL,
       application_name: this.appName,
       keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
     });
     client.on('notification', (msg) => {
       for (const h of this.handlers.get(msg.channel) ?? []) h(msg.payload ?? '');

@@ -34,7 +34,6 @@ WORKDIR /app
 RUN groupadd -r app && useradd -r -g app -u 1001 app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
-COPY --from=build --chown=app:app /app/public ./public
 USER app
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
@@ -59,10 +58,13 @@ CMD ["node", "--conditions=react-server", "--max-old-space-size=512", "--enable-
 # ---- migrate: apply migrations and seed, then exit ----
 FROM base AS migrate
 ENV NODE_ENV=production
+# Prisma's query engine needs OpenSSL to be detectable; the slim base image does not ship it.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
 COPY src/server ./src/server
+COPY src/modules/users/users.schema.ts ./src/modules/users/users.schema.ts
 COPY --from=build /app/src/generated ./src/generated
 # The binary directly: `npm run <cmd>` would add startup overhead and is not needed here.
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/prisma db seed"]

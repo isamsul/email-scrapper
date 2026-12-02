@@ -395,6 +395,11 @@ async function runQueue(c: SiteCrawl, fetcher: Fetcher, maxPages: number, opts: 
   await Promise.all(workers);
   if (outOfTime && isStopping()) return 'time'; // Ctrl+C: run.ts discards this result, so there is nothing to continue
   if (outOfTime && c.queue.size) {
+    // run-site.ts aborts with the reason 'hard-limit' at its safety-net timer; any other abort is an outside stop.
+    if (opts.signal?.aborted && opts.signal.reason !== 'hard-limit') {
+      log.info({ pages: c.pages, emails: c.emails.size, queued: c.queue.size }, `stopped (job paused, cancelled or worker stopping) after ${c.pages} pages (${c.queue.size} still queued)`);
+      return 'time';
+    }
     const why = opts.signal?.aborted ? 'stopped at the hard time limit' : 'time budget used up';
     log.info({ pages: c.pages, emails: c.emails.size, queued: c.queue.size }, `${why} after ${c.pages} pages (${c.queue.size} still queued); keeping the ${c.emails.size} emails found so far; continue with --retry-budget-queued`);
     return 'time';

@@ -20,7 +20,7 @@ const SORTABLE = ['createdAt', 'name', 'email', 'lastLoginAt'] as const;
 /** Data access for users. Nothing else reads or writes the users table. */
 export const usersRepository = {
   list(query: UserListQuery) {
-    return new QueryBuilder(prisma.user, { dialect: 'postgresql' })
+    return new QueryBuilder(prisma.user)
       .search({ searchText: query.q, fields: ['email', 'name'] })
       .filter({ role: query.role, active: query.active })
       .sortBy({ sortBy: pickSort(query.sort, SORTABLE, 'createdAt'), sortOrder: query.order })

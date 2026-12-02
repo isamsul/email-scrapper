@@ -1,17 +1,18 @@
 /**
  * Idempotent seed: the admin user (ADMIN_EMAIL / ADMIN_PASSWORD from the environment), the scraper
  * configuration row and the default category. Safe to run on every deploy: an existing admin keeps their
- * password unless SEED_RESET_ADMIN_PASSWORD=1.
+ * password, role and access unless SEED_RESET_ADMIN_PASSWORD=1.
  */
 import 'dotenv/config';
 import { z } from 'zod';
 import { prisma } from '../src/server/db';
+import { passwordSchema } from '../src/modules/users/users.schema';
 import { hashPassword } from '../src/server/security/password';
 
 const seedEnv = z
   .object({
     ADMIN_EMAIL: z.email().trim().toLowerCase(),
-    ADMIN_PASSWORD: z.string().min(8, 'ADMIN_PASSWORD must be at least 8 characters'),
+    ADMIN_PASSWORD: passwordSchema,
     ADMIN_NAME: z.string().trim().min(2).default('Administrator'),
     SEED_RESET_ADMIN_PASSWORD: z.enum(['0', '1']).default('0'),
   })
@@ -23,11 +24,9 @@ async function seedAdmin(): Promise<void> {
   await prisma.user.upsert({
     where: { email: seedEnv.ADMIN_EMAIL },
     create: { email: seedEnv.ADMIN_EMAIL, name: seedEnv.ADMIN_NAME, role: 'ADMIN', passwordHash },
-    update: {
-      role: 'ADMIN',
-      active: true,
-      ...(reset ? { passwordHash, sessionVersion: { increment: 1 } } : {}),
-    },
+    // An existing account is left alone (an admin may have demoted or deactivated it on purpose); only an
+    // explicit reset restores the role, access and password.
+    update: reset ? { role: 'ADMIN', active: true, passwordHash, sessionVersion: { increment: 1 } } : {},
   });
   console.log(`admin user ready: ${seedEnv.ADMIN_EMAIL}${reset ? ' (password reset)' : ''}`);
 }

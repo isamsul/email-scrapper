@@ -39,10 +39,19 @@ export function setBrowserConcurrency(n: number): void {
  * One shared Chromium, sandboxed: it runs JavaScript from thousands of unknown sites. If it crashes or
  * fails to start, the next request launches a new one instead of failing for the rest of the run.
  */
+/**
+ * Chromium runs untrusted pages, so it gets only what it needs from the environment, not DATABASE_URL, AUTH_SECRET
+ * or anything else the worker holds.
+ */
+function browserEnv(): Record<string, string> {
+  const keep = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'TZ'];
+  return Object.fromEntries(keep.flatMap((k) => (process.env[k] ? [[k, process.env[k] as string]] : [])));
+}
+
 function getBrowser(): Promise<Browser> {
   if (!browserPromise) {
     const sandbox = process.env.SCRAPER_NO_SANDBOX !== '1';
-    const p = chromium.launch({ headless: true, chromiumSandbox: sandbox });
+    const p = chromium.launch({ headless: true, chromiumSandbox: sandbox, env: browserEnv() });
     browserPromise = p;
     p.then(
       (b) => b.on('disconnected', () => {
@@ -77,7 +86,7 @@ function installChromium(): Promise<void> {
  */
 export async function ensureBrowser(): Promise<void> {
   const sandbox = process.env.SCRAPER_NO_SANDBOX !== '1';
-  const tryLaunch = async () => (await chromium.launch({ headless: true, chromiumSandbox: sandbox })).close();
+  const tryLaunch = async () => (await chromium.launch({ headless: true, chromiumSandbox: sandbox, env: browserEnv() })).close();
   try {
     await tryLaunch();
   } catch (err) {

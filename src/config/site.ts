@@ -8,5 +8,3 @@ export const siteConfig = {
   locale: 'en_US',
   organization: 'Xubitar',
 } as const;
-
-export const absoluteUrl = (path = '/') => new URL(path, siteConfig.url).toString();

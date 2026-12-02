@@ -10,7 +10,14 @@ export interface JobSettings extends ScraperSettings {
 export async function loadSettings(): Promise<ScraperSettings> {
   const c = await prisma.scraperConfig.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
   const { id: _id, version: _v, updatedAt: _u, updatedBy: _b, ...settings } = c;
-  return settings;
+  // Rows saved before the bounds were lowered are not re-validated, so the worker clamps them itself.
+  return {
+    ...settings,
+    concurrency: Math.min(settings.concurrency, 12),
+    pageConcurrency: Math.min(settings.pageConcurrency, 6),
+    browserPool: Math.min(settings.browserPool, 3),
+    parallelLists: Math.min(settings.parallelLists, 2),
+  };
 }
 
 /** The engine's per-site limits for these settings (the quick preset caps pages, browser pages and time). */

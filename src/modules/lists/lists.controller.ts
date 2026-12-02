@@ -14,6 +14,7 @@ import { listsService } from './lists.service';
 
 type IdArgs = AuthedArgs<{ id: string }>;
 const idOf = async (params: IdArgs['params']) => (await parseParams(params, listIdParamsSchema)).id;
+const MAX_REQUEST_BYTES = 25 * 1024 * 1024; // matches serverActions.bodySizeLimit and proxyClientMaxBodySize
 
 export const listsController = {
   list: async ({ req }: AuthedArgs<unknown>) => {
@@ -39,6 +40,8 @@ export const listsController = {
   import: async ({ req, user, ip }: AuthedArgs<unknown>) => {
     if (!(req.headers.get('content-type') ?? '').includes('multipart/form-data'))
       throw AppError.badRequest('Expected multipart/form-data.');
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_REQUEST_BYTES)
+      throw AppError.tooLarge('The upload is too large (25 MB at most per request).');
     const form = await req.formData();
     const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
     const fields = Object.fromEntries(

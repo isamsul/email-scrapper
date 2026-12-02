@@ -31,7 +31,7 @@ const item =
 
 /** Server-rendered pagination: plain links (no client JS), the current page marked for screen readers. */
 export function Pagination({ page, totalPage, total, limit, href, className }: PaginationProps) {
-  const from = total ? (page - 1) * limit + 1 : 0;
+  const from = total ? Math.min((page - 1) * limit + 1, total) : 0;
   const to = Math.min(page * limit, total);
   return (
     <nav

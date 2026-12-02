@@ -31,11 +31,16 @@ let ignoreDisallow = false;
 export const setIgnoreRobotDisallow = (on: boolean): void => { ignoreDisallow = on; };
 
 const cache = new Map<string, Promise<RobotsRules>>();
+const MAX_CACHED_ORIGINS = 5_000;
+
+/** Forgets every cached robots.txt (the worker calls this between runs, see caches.ts). */
+export const clearRobotsCache = (): void => cache.clear();
 
 /** robots.txt for an origin, cached for the whole run. Also registers its Crawl-delay with the HTTP layer. */
 export function loadRobots(origin: string): Promise<RobotsRules> {
   let p = cache.get(origin);
   if (!p) {
+    if (cache.size >= MAX_CACHED_ORIGINS) cache.clear(); // a worker lives for weeks; the CLI's run-long cache did not
     p = fetchRobots(origin);
     cache.set(origin, p);
   }

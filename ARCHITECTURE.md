@@ -76,8 +76,8 @@ src/
     api/v1/**                  versioned REST API
     api/auth/[...nextauth]     Auth.js
     api/health                 liveness + readiness
-    robots.ts sitemap.ts manifest.ts opengraph-image.tsx icon.svg
-  modules/<feature>/           auth, users, categories, lists, jobs, config, exports, audit, health, dashboard, targets
+    robots.ts manifest.ts icon.svg
+  modules/<feature>/           auth, users, categories, lists, jobs, config, exports, audit, health, dashboard
     <feature>.schema.ts        Zod schemas + inferred types (single source of truth)
     <feature>.types.ts         DTOs returned by the API
     <feature>.repository.ts    data access
@@ -270,12 +270,17 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 
 ## 11. Deployment and memory budget (2 GB)
 
-| Service                  | Limit   | Notes                                                          |
-| ------------------------ | ------- | -------------------------------------------------------------- |
-| db (postgres:18-alpine)  | 384 MB  | shared_buffers 96 MB, work_mem 4 MB, max_connections 40        |
-| migrate (one-shot)       | —       | `prisma migrate deploy` + seed, then exits                     |
-| web (Next standalone)    | 448 MB  | `--max-old-space-size=320`, non-root                           |
-| worker (Node + Chromium) | 1.15 GB | `--max-old-space-size=512`; defaults: 6 sites, 2 browser pages |
+| Service                  | Limit   | Notes                                                              |
+| ------------------------ | ------- | ------------------------------------------------------------------ |
+| db (postgres:18-alpine)  | 384 MB  | shared_buffers 96 MB, work_mem 4 MB, max_connections 40            |
+| migrate (one-shot)       | 384 MB  | `prisma migrate deploy` + seed, then exits (before web and worker) |
+| web (Next standalone)    | 448 MB  | `--max-old-space-size=320`, non-root                               |
+| worker (Node + Chromium) | 1152 MB | `--max-old-space-size=512`; defaults: 6 sites, 2 browser pages     |
+
+Running services: 384 + 448 + 1152 = 1984 MiB. `memswap_limit` equals `mem_limit` everywhere (no swap, so the
+2 GB cap is hard). The config bounds (sites ≤ 12, requests per site ≤ 6, browser pages ≤ 3, lists ≤ 2) keep the
+worker inside its container; the worker clamps stored values the same way. Container logs rotate (20 MB × 5) and
+the worker runs with `init: true` so Chromium's orphaned children are reaped.
 
 One process per container with restart policies and healthchecks; pm2 is only for running without Docker
 (`ecosystem.config.cjs`, `max_memory_restart`). Scale out by running more worker containers (SKIP LOCKED makes

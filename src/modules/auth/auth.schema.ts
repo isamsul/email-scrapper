@@ -8,8 +8,18 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/** Only same-site paths are followed after sign-in (no open redirect). */
+/**
+ * Only same-site paths are followed after sign-in (no open redirect). The URL parser is the judge: browsers drop
+ * tabs and newlines inside a URL, so `/\t/evil.com` is a different site even though it starts with a slash.
+ */
 export function safeCallbackUrl(raw: string | undefined | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/dashboard';
-  return raw;
+  if (!raw || !raw.startsWith('/')) return '/dashboard';
+  try {
+    const base = 'http://callback.invalid';
+    const url = new URL(raw, base);
+    if (url.origin !== base || /[\\\t\r\n]/.test(raw)) return '/dashboard';
+    return url.pathname + url.search;
+  } catch {
+    return '/dashboard';
+  }
 }

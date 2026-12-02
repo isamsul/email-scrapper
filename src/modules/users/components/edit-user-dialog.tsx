@@ -38,8 +38,15 @@ export function EditUserDialog({ user }: { user: UserDto }) {
       return setErrors({ name: flat.name?.[0], email: flat.email?.[0] });
     }
     setPending(true);
-    const res = await updateUserAction(user.id, parsed.data);
-    setPending(false);
+    let res: Awaited<ReturnType<typeof updateUserAction>>;
+    try {
+      res = await updateUserAction(user.id, parsed.data);
+    } catch {
+      setFormError('The request failed. Check your connection and try again.');
+      return;
+    } finally {
+      setPending(false);
+    }
     if (res.ok) {
       toast.success(res.message ?? 'User updated.');
       return onClose();

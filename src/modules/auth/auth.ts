@@ -57,7 +57,8 @@ function config(): NextAuthConfig {
         if (user)
           return { ...token, uid: user.id, role: user.role, sv: user.sessionVersion, checkedAt: Date.now() };
         if (!token.uid) return null;
-        if (Date.now() - (token.checkedAt ?? 0) < RECHECK_MS) return token;
+        const age = Date.now() - (token.checkedAt ?? 0);
+        if (age >= 0 && age < RECHECK_MS) return token; // a checkedAt in the future is not trusted
         const state = await usersRepository.findSessionState(token.uid);
         if (!state || !state.active || state.sessionVersion !== token.sv) return null; // signed out
         return { ...token, role: state.role, name: state.name, email: state.email, checkedAt: Date.now() };

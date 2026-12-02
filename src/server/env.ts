@@ -23,6 +23,9 @@ const schema = z.object({
   ADMIN_PASSWORD: z.string().min(8).optional(),
 });
 
+/** Example values from .env.example that must never reach a production deployment. */
+const PLACEHOLDER = /replace-with|change-me|^</i;
+
 export type Env = z.infer<typeof schema>;
 
 let cached: Env | undefined;
@@ -30,6 +33,13 @@ let cached: Env | undefined;
 export function env(): Env {
   if (cached) return cached;
   const parsed = schema.safeParse(process.env);
+  if (parsed.success && parsed.data.NODE_ENV === 'production') {
+    const secret = parsed.data.AUTH_SECRET;
+    if (secret && PLACEHOLDER.test(secret))
+      throw new Error(
+        'Invalid environment configuration:\n  AUTH_SECRET: still the example value; generate one with openssl rand -base64 32',
+      );
+  }
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);

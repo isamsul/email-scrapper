@@ -41,6 +41,14 @@ export async function proxy(req: NextRequest) {
   // No landing page: the root is the dashboard when signed in and the sign-in page otherwise.
   if (pathname === '/')
     return withHeaders(NextResponse.redirect(new URL(signedIn ? '/dashboard' : '/login', req.nextUrl)));
+  // The API rejected a validly signed cookie (password changed, signed out everywhere, deactivated): drop it,
+  // otherwise /login and /dashboard would send the visitor back and forth.
+  if (pathname === '/login' && req.nextUrl.searchParams.has('expired')) {
+    const { name, secure } = sessionCookie();
+    const res = NextResponse.next();
+    res.cookies.set(name, '', { maxAge: 0, path: '/', httpOnly: true, sameSite: 'lax', secure });
+    return withHeaders(res);
+  }
   if (pathname === '/login' && signedIn)
     return withHeaders(NextResponse.redirect(new URL('/dashboard', req.nextUrl)));
 
@@ -54,6 +62,6 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|icon|apple-icon|robots.txt|sitemap.xml|manifest.webmanifest|opengraph-image|.*\\.(?:svg|png|jpg|jpeg|webp|avif|ico|woff2)$).*)',
+    '/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|icon|apple-icon|robots.txt|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|webp|avif|ico|woff2)$).*)',
   ],
 };

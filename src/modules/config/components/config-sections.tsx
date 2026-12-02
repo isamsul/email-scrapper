@@ -65,7 +65,7 @@ export function ConcurrencySection({ control, disabled }: SectionProps) {
         control={control}
         name="concurrency"
         label="Sites in parallel"
-        hint="Websites of one list crawled at the same time."
+        hint="Websites of one list crawled at the same time (up to 12)."
         min={1}
         disabled={disabled}
       />
@@ -73,7 +73,7 @@ export function ConcurrencySection({ control, disabled }: SectionProps) {
         control={control}
         name="pageConcurrency"
         label="Requests per site"
-        hint="Parallel page requests within one website."
+        hint="Parallel page requests within one website (up to 6)."
         min={1}
         disabled={disabled}
       />
@@ -89,7 +89,7 @@ export function ConcurrencySection({ control, disabled }: SectionProps) {
         control={control}
         name="browserPool"
         label="Browser pages at once"
-        hint="Chromium pages open at the same time (each takes ~100 MB)."
+        hint="Chromium pages open at the same time, each ~100 MB (up to 3)."
         min={1}
         disabled={disabled}
       />
@@ -97,7 +97,7 @@ export function ConcurrencySection({ control, disabled }: SectionProps) {
         control={control}
         name="parallelLists"
         label="Lists in parallel"
-        hint="1 = one list after another, as the command-line scraper does."
+        hint="1 = one list after another, as the command-line scraper does (up to 2)."
         min={1}
         disabled={disabled}
       />
