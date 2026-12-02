@@ -95,7 +95,7 @@ export function CreateUserDialog() {
             'Password',
             'password',
             'new-password',
-            'At least 10 characters with upper and lower case letters and a number.',
+            'At least 6 characters with upper and lower case letters and a number.',
           )}
         </form>
       </Modal>

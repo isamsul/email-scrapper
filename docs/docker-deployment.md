@@ -96,7 +96,7 @@ Edit `.env` and set the **required** values. Compose refuses to start if one is 
 | `AUTH_SECRET`       | yes      | output of `openssl rand ...`  | Session signing secret, at least 32 characters. The example placeholder is rejected at start-up. |
 | `POSTGRES_PASSWORD` | yes      | output of `openssl rand ...`  | Password of the database user. Set it once; see the warning below.                               |
 | `ADMIN_EMAIL`       | yes      | `admin@example.com`           | Email of the first administrator, created by the seed.                                           |
-| `ADMIN_PASSWORD`    | yes      | (your choice)                 | At least 10 characters with an uppercase letter, a lowercase letter and a digit.                 |
+| `ADMIN_PASSWORD`    | yes      | (your choice)                 | At least 6 characters with an uppercase letter, a lowercase letter and a digit.                  |
 
 Optional values you may want to change (all have defaults):
 
@@ -139,7 +139,7 @@ SESSION_MAX_AGE_HOURS=8
 
 # ---- First administrator (created by the seed on first start) ------------------------------------
 ADMIN_EMAIL=<admin email>
-ADMIN_PASSWORD=<10+ characters, upper + lower case + digit>
+ADMIN_PASSWORD=<6+ characters, upper + lower case + digit>
 ADMIN_NAME=Administrator
 SEED_RESET_ADMIN_PASSWORD=0                  # keep 0; set 1 only for a password reset (section 9)
 
@@ -450,7 +450,7 @@ the worker with a seccomp profile that allows user namespaces.
 | `set POSTGRES_PASSWORD` (or another `set ...`) when running compose      | A required variable is empty or missing in `.env`. Fill it in ([section 5](#5-configure-env)).                                                                                                                                        |
 | `web` exits immediately; log says `AUTH_SECRET: still the example value` | Replace the placeholder with `openssl rand -base64 32`.                                                                                                                                                                               |
 | `migrate` fails with `password authentication failed`                    | `POSTGRES_PASSWORD` in `.env` differs from the one the volume was created with, or it contains URL-special characters. See the warnings in section 5. For a brand-new install with no data, `docker compose down -v` and start again. |
-| `migrate` fails on the admin seed                                        | `ADMIN_EMAIL` is not a valid email, or `ADMIN_PASSWORD` is under 10 characters or lacks an uppercase letter, lowercase letter or digit.                                                                                               |
+| `migrate` fails on the admin seed                                        | `ADMIN_EMAIL` is not a valid email, or `ADMIN_PASSWORD` is under 6 characters or lacks an uppercase letter, lowercase letter or digit.                                                                                                |
 | Sign-in loops back to the login page                                     | `APP_URL` does not match the address in the browser (scheme, host, port), or Nginx does not send `X-Forwarded-Proto`.                                                                                                                 |
 | CSV upload fails with `413`                                              | Nginx `client_max_body_size` is missing or below 25 MB.                                                                                                                                                                               |
 | Job progress does not update live                                        | The `/api/v1/events` Nginx block is missing, or proxy buffering is on.                                                                                                                                                                |

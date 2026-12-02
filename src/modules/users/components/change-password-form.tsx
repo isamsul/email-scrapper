@@ -15,7 +15,7 @@ const FIELDS = [
     name: 'newPassword',
     label: 'New password',
     auto: 'new-password',
-    hint: 'At least 10 characters with upper and lower case letters and a number.',
+    hint: 'At least 6 characters with upper and lower case letters and a number.',
   },
   { name: 'confirmPassword', label: 'Repeat the new password', auto: 'new-password' },
 ] as const;
