@@ -84,7 +84,7 @@ export function UserRowActions({ user, self }: { user: UserDto; self: boolean })
         <FormField
           id={`reset-${user.id}`}
           label="New password"
-          hint="At least 10 characters with upper and lower case letters and a number."
+          hint="At least 6 characters with upper and lower case letters and a number."
         >
           <Input
             id={`reset-${user.id}`}

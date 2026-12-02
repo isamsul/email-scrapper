@@ -6,7 +6,7 @@ export const roleSchema = z.enum(['ADMIN', 'USER']);
 
 export const passwordSchema = z
   .string()
-  .min(10, 'Use at least 10 characters.')
+  .min(6, 'Use at least 6 characters.')
   .max(128, 'Use at most 128 characters.')
   .regex(/[a-z]/, 'Add a lowercase letter.')
   .regex(/[A-Z]/, 'Add an uppercase letter.')
