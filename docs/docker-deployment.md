@@ -120,6 +120,63 @@ Optional values you may want to change (all have defaults):
 - **Do not set `SCRAPER_ALLOW_PRIVATE=1`.** It disables the protection that stops the scraper from reaching
   internal network addresses.
 
+### Recommended production `.env`
+
+This is a complete, recommended `.env` for a 2 GB server behind Nginx. Values in `<angle brackets>` are yours to
+fill in; everything else can be used exactly as written (these are also the defaults, written out so nothing is
+hidden). Never copy example secrets from any document: generate your own.
+
+```dotenv
+# ---- App -----------------------------------------------------------------------------------------
+APP_URL=https://<your-domain>                # the public https URL, no trailing slash
+LOG_LEVEL=info
+APP_VERSION=1.0.0                            # shown by /api/health; set it to your release number
+
+# ---- Auth ----------------------------------------------------------------------------------------
+AUTH_SECRET=<output of: openssl rand -base64 32>
+AUTH_TRUST_HOST=true                         # required behind Nginx
+SESSION_MAX_AGE_HOURS=8
+
+# ---- First administrator (created by the seed on first start) ------------------------------------
+ADMIN_EMAIL=<admin email>
+ADMIN_PASSWORD=<10+ characters, upper + lower case + digit>
+ADMIN_NAME=Administrator
+SEED_RESET_ADMIN_PASSWORD=0                  # keep 0; set 1 only for a password reset (section 9)
+
+# ---- Database (the compose file builds DATABASE_URL from these) ----------------------------------
+POSTGRES_USER=scraper
+POSTGRES_PASSWORD=<output of: openssl rand -hex 24>
+POSTGRES_DB=email_scraper
+
+# ---- Network -------------------------------------------------------------------------------------
+WEB_BIND=127.0.0.1                           # keep: only Nginx on the same server reaches the app
+WEB_PORT=3000
+
+# ---- Memory limits (hard, no swap; total 1984 MiB for a 2 GB server) -----------------------------
+DB_MEM_LIMIT=384m
+MIGRATE_MEM_LIMIT=384m
+WEB_MEM_LIMIT=448m
+WORKER_MEM_LIMIT=1152m
+WORKER_SHM_SIZE=256m                         # Chromium needs more than Docker's default 64 MB
+
+# ---- Database connections (PostgreSQL max_connections is 40) -------------------------------------
+WEB_DB_POOL_MAX=8
+WORKER_DB_POOL_MAX=10
+
+# ---- Worker --------------------------------------------------------------------------------------
+SCRAPER_NO_SANDBOX=1                         # the container is the boundary (see section 12)
+UV_THREADPOOL_SIZE=16
+```
+
+Notes:
+
+- `AUTH_URL` and `NEXTAUTH_URL` are left out on purpose: they default to `APP_URL`. Set them only if the
+  address users see differs from `APP_URL`.
+- Leave out `DATABASE_URL`, `PORT`, `NODE_ENV`, `SCRAPER_ALLOW_PRIVATE` and the other "advanced" lines of
+  `.env.example`. Docker sets what it needs, and `SCRAPER_ALLOW_PRIVATE` must never be set in production.
+- On a **larger server** change only the memory block (see [section 12](#12-scaling-and-memory-tuning)). For a
+  **temporary test without a domain** see the note at the end of [section 7](#7-put-nginx-and-https-in-front).
+
 Check: `docker compose config --quiet` prints nothing. An error such as `set POSTGRES_PASSWORD` names the missing
 variable.
 
