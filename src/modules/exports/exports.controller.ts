@@ -1,7 +1,8 @@
 import 'server-only';
 import type { AuthedArgs } from '@/server/http/handle';
 import { parseQuery } from '@/server/http/parse';
-import { exportQuerySchema } from './exports.schema';
+import { ok } from '@/server/http/response';
+import { emailFilterSchema, emailListQuerySchema, exportQuerySchema } from './exports.schema';
 import { exportsService } from './exports.service';
 
 export const exportsController = {
@@ -17,4 +18,11 @@ export const exportsController = {
       },
     });
   },
+  emails: async ({ req }: AuthedArgs<unknown>) => {
+    const { items, meta } = await exportsService.emails(parseQuery(req, emailListQuerySchema));
+    return ok(items, { meta });
+  },
+  count: async ({ req }: AuthedArgs<unknown>) =>
+    ok(await exportsService.count(parseQuery(req, emailFilterSchema))),
+  lists: async () => ok(await exportsService.listOptions()),
 };

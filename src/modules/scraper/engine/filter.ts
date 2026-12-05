@@ -11,7 +11,7 @@ export interface SuffixFilter {
 const SUFFIX = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 
 // Country-code TLDs that are used like generic ones (.io, .co, .ai …), so --include-generic keeps them.
-const GENERIC_CCTLDS = new Set(['io', 'co', 'ai', 'me', 'tv', 'fm', 'cc', 'sh']);
+export const GENERIC_CCTLDS = new Set(['io', 'co', 'ai', 'me', 'tv', 'fm', 'cc', 'sh']);
 
 /**
  * The suffixes in one flag value: comma-separated, case-insensitive, leading dot optional, empty entries ignored

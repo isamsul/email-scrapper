@@ -1,13 +1,4 @@
-import {
-  Briefcase,
-  Download,
-  Gauge,
-  LayoutDashboard,
-  ListChecks,
-  Settings,
-  Upload,
-  Users,
-} from 'lucide-react';
+import { Briefcase, Mail, Gauge, LayoutDashboard, ListChecks, Settings, Upload, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface NavItem {
@@ -22,7 +13,7 @@ export const NAV: NavItem[] = [
   { href: '/dashboard/upload', label: 'Upload lists', icon: Upload },
   { href: '/dashboard/lists', label: 'Lists', icon: ListChecks },
   { href: '/dashboard/jobs', label: 'Jobs', icon: Briefcase },
-  { href: '/dashboard/exports', label: 'Export', icon: Download },
+  { href: '/dashboard/emails', label: 'Emails', icon: Mail },
   { href: '/dashboard/config', label: 'Scraper config', icon: Settings },
   { href: '/dashboard/users', label: 'Users', icon: Users, admin: true },
   { href: '/dashboard/health', label: 'System health', icon: Gauge, admin: true },

@@ -163,6 +163,14 @@
     @apply overflow-x-clip bg-background font-sans text-foreground antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
+  /* Tailwind v4 no longer gives buttons a pointer: every clickable control gets one. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  a[href],
+  label:has(> input:not(:disabled)) {
+    cursor: pointer;
+  }
   /* A modal dialog freezes the page behind it. */
   html:has(dialog[open]) {
     overflow: hidden;
