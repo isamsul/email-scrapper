@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { formatRelative } from '@/lib/format';
+import { pageSizeProps } from '@/lib/page-size';
+import { readPageSize } from '@/lib/page-size.server';
 import { flatParams, hrefWith, type SearchParams } from '@/lib/search-params';
 import { requireAdmin } from '@/modules/auth/session';
 import { CreateUserDialog } from '@/modules/users/components/create-user-dialog';
@@ -21,7 +23,8 @@ export const metadata: Metadata = { title: 'Users' };
 export default async function UsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const me = await requireAdmin();
   const sp = flatParams(await searchParams);
-  const { data: users, meta } = await getUsers({ ...sp, limit: '25' });
+  const limit = await readPageSize('users', sp, 20);
+  const { data: users, meta } = await getUsers({ ...sp, limit: String(limit) });
   return (
     <FillPage>
       <PageHeader
@@ -90,6 +93,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               total={meta.total}
               limit={meta.limit}
               href={(p) => hrefWith('/dashboard/users', sp, { page: p })}
+              pageSize={pageSizeProps('users', '/dashboard/users', sp, limit)}
             />
           </div>
         )}

@@ -8,6 +8,8 @@ import { LiveRefresh } from '@/components/shared/live-refresh';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
+import { pageSizeProps } from '@/lib/page-size';
+import { readPageSize } from '@/lib/page-size.server';
 import { flatParams, hrefWith, type SearchParams } from '@/lib/search-params';
 import { JobsTable } from '@/modules/jobs/components/jobs-table';
 import { getJobCounts, getJobs } from '@/modules/jobs/jobs.queries';
@@ -26,8 +28,9 @@ const FILTERS = [
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = flatParams(await searchParams);
+  const limit = await readPageSize('jobs', sp, 20);
   const [{ data: jobs, meta }, { data: counts }] = await Promise.all([
-    getJobs({ ...sp, limit: '25' }),
+    getJobs({ ...sp, limit: String(limit) }),
     getJobCounts(),
   ]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -73,6 +76,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               total={meta.total}
               limit={meta.limit}
               href={(p) => hrefWith('/dashboard/jobs', sp, { page: p })}
+              pageSize={pageSizeProps('jobs', '/dashboard/jobs', sp, limit)}
             />
           </div>
         )}

@@ -29,7 +29,7 @@ export const jobsController = {
   pause: async ({ params, user, ip }: IdArgs) => ok(await jobsService.pause(await idOf(params), user, ip)),
   resume: async ({ params, user, ip }: IdArgs) => ok(await jobsService.resume(await idOf(params), user, ip)),
   requeue: async ({ params, user, ip }: IdArgs) =>
-    created(await jobsService.requeue(await idOf(params), user, ip)),
+    ok(await jobsService.requeue(await idOf(params), user, ip)),
   remove: async ({ params, user, ip }: IdArgs) => {
     await jobsService.delete(await idOf(params), user, ip);
     return noContent();

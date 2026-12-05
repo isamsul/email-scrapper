@@ -119,6 +119,33 @@ export const jobsRepository = {
     });
   },
 
+  /**
+   * Runs a failed or cancelled job again as the same row: queued with a fresh attempt count and settings snapshot.
+   * The sites it already stored stay stored (they carry its id), so it continues where it stopped.
+   * Null when the job isn't failed or cancelled. The one-active-job index refuses it while another job of the list is active.
+   */
+  async rerun(id: number, rescrape: boolean): Promise<{ listId: number } | null> {
+    return prisma.$transaction(async (tx) => {
+      const res = await tx.scrapeJob.updateMany({
+        where: { id, status: { in: ['FAILED', 'CANCELLED'] } },
+        data: {
+          status: 'QUEUED',
+          attempts: 0,
+          error: null,
+          finishedAt: null,
+          lockedBy: null,
+          heartbeatAt: null,
+          runAt: new Date(),
+          options: rescrape ? { fresh: true } : {},
+        },
+      });
+      if (!res.count) return null;
+      const job = await tx.scrapeJob.findUniqueOrThrow({ where: { id }, select: { listId: true } });
+      await tx.list.update({ where: { id: job.listId }, data: { status: 'QUEUED' } });
+      return job;
+    });
+  },
+
   /** Deletes a job that has ended; a queued or running job is left alone (count 0). */
   deleteEnded: (id: number) =>
     prisma.scrapeJob.deleteMany({ where: { id, status: { in: ['COMPLETED', 'FAILED', 'CANCELLED'] } } }),

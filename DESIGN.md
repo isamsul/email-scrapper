@@ -75,6 +75,13 @@ active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) a
   menu; content max width 80 rem, padding 16/24 px. Page = `PageHeader` (h1, description, actions) + cards.
 - Breakpoints: Tailwind defaults; every page checked at 360, 768, 1024 and 1440 px.
 
+## Emails page pattern
+
+A filter bar (search, multi-selects, a switch, a popover for domain endings), removable chips under it for the
+popover's filters, the table, then pagination. All state is in the URL. The header's primary action opens a Modal
+that starts from the table's filters and shows a live summary (row count, file name) in its footer; the download is a
+plain GET form, so it works for any size.
+
 ## Writing
 
 Sentence case, plain words, no exclamation marks. Buttons say what they do ("Import lists", "Retry 12 failed").

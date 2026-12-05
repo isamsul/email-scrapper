@@ -1,9 +1,11 @@
 import 'server-only';
 import type { AuthedArgs } from '@/server/http/handle';
 import { AppError } from '@/server/errors';
-import { parseParams, parseQuery } from '@/server/http/parse';
+import { parseBody, parseParams, parseQuery } from '@/server/http/parse';
 import { created, noContent, ok } from '@/server/http/response';
 import {
+  bulkActionSchema,
+  bulkDeleteSchema,
   emailListQuerySchema,
   importOptionsSchema,
   listIdParamsSchema,
@@ -48,6 +50,14 @@ export const listsController = {
       [...form.entries()].filter(([k, v]) => k !== 'files' && typeof v === 'string'),
     );
     return created(await listsService.import(files, importOptionsSchema.parse(fields), user, ip));
+  },
+  bulk: async ({ req, user, ip }: AuthedArgs<unknown>) => {
+    const { ids, filter, action } = await parseBody(req, bulkActionSchema);
+    return ok(await listsService.bulk({ ids, filter }, action, user, ip));
+  },
+  bulkDelete: async ({ req, user, ip }: AuthedArgs<unknown>) => {
+    const { ids, filter } = await parseBody(req, bulkDeleteSchema);
+    return ok(await listsService.bulkDelete({ ids, filter }, user, ip));
   },
   remove: async ({ params, user, ip }: IdArgs) => {
     await listsService.delete(await idOf(params), user, ip);

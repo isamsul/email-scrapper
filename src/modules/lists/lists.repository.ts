@@ -2,7 +2,7 @@ import 'server-only';
 import { QueryBuilder } from 'query-builder-prisma';
 import { prisma, type Prisma } from '@/server/db';
 import { pickSort, type PageMeta } from '@/server/http/contract';
-import type { EmailListQuery, ListListQuery, SiteListQuery } from './lists.schema';
+import type { EmailListQuery, ListFilter, ListListQuery, SiteListQuery } from './lists.schema';
 
 export const listSelect = {
   id: true,
@@ -30,16 +30,40 @@ export interface NewSite {
   inputName: string | null;
 }
 
+/** The lists a search and filters match (shared by the table and "select all matching"). */
+const matching = (f: ListFilter): Prisma.ListWhereInput => ({
+  ...(f.categoryId ? { categoryId: { in: f.categoryId } } : {}),
+  ...(f.status ? { status: f.status } : {}),
+  ...(f.q
+    ? {
+        OR: [
+          { name: { contains: f.q, mode: 'insensitive' } },
+          { sourceFile: { contains: f.q, mode: 'insensitive' } },
+        ],
+      }
+    : {}),
+});
+
 export const listsRepository = {
   /** query-builder-prisma types nested selects structurally as `unknown`; the rows are exactly ListRow. */
   list: (q: ListListQuery): Promise<ListPage> =>
     new QueryBuilder(prisma.list)
-      .search({ searchText: q.q, fields: ['name', 'sourceFile'] })
-      .filter({ categoryId: q.categoryId, status: q.status })
+      .where(matching(q))
       .sortBy({ sortBy: pickSort(q.sort, LIST_SORT, 'createdAt'), sortOrder: q.order })
       .paginate({ page: q.page, limit: q.limit })
       .select(listSelect)
       .executeWithMeta() as Promise<ListPage>,
+
+  /** Ids of the lists matching the filters, newest first; asks for one more than `take` so the caller can tell it was exceeded. */
+  async idsMatching(f: ListFilter, take: number): Promise<number[]> {
+    const rows = await prisma.list.findMany({
+      where: matching(f),
+      select: { id: true },
+      orderBy: { createdAt: 'desc' },
+      take: take + 1,
+    });
+    return rows.map((r) => r.id);
+  },
 
   findById: (id: number) => prisma.list.findUnique({ where: { id }, select: listSelect }),
 

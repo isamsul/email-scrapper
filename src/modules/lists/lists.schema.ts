@@ -22,7 +22,7 @@ export const importOptionsSchema = z
   })
   .refine((v) => v.categoryId || v.newCategory, {
     path: ['categoryId'],
-    message: 'Choose a category or name a new one.',
+    message: 'Choose a category.',
   })
   .refine((v) => v.start !== 'later' || (v.runAt && v.runAt.getTime() > Date.now()), {
     path: ['runAt'],
@@ -40,10 +40,27 @@ export const uploadFilesSchema = z
     `Each file must be under ${MAX_FILE_BYTES / 1024 / 1024} MB.`,
   );
 
+/** `?categoryId=3,7,12` (a single id works too): the lists of any of these categories. */
+const categoryIdsSchema = z
+  .preprocess(
+    (v) =>
+      typeof v === 'string'
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : v,
+    z.array(z.coerce.number().int().positive()).max(100).optional(),
+  )
+  .transform((ids) => (ids?.length ? ids : undefined));
+
 export const listListQuerySchema = listQuerySchema.extend({
-  categoryId: z.coerce.number().int().positive().optional(),
+  categoryId: categoryIdsSchema,
   status: listStatusSchema.optional(),
 });
+
+/** The search and filters of the lists table: what "select all matching" stands for. */
+export const listFilterSchema = listListQuerySchema.pick({ q: true, categoryId: true, status: true });
 
 export const siteListQuerySchema = listQuerySchema.extend({
   state: z.enum(['PENDING', 'DONE', 'FAILED']).optional(),
@@ -58,3 +75,37 @@ export type ImportOptions = z.infer<typeof importOptionsSchema>;
 export type ListListQuery = z.infer<typeof listListQuerySchema>;
 export type SiteListQuery = z.infer<typeof siteListQuerySchema>;
 export type EmailListQuery = z.infer<typeof emailListQuerySchema>;
+
+/** At most this many lists are handled by one "all matching" bulk action. */
+export const MAX_BULK_MATCHING = 1000;
+
+const bulkIdsSchema = z
+  .array(z.coerce.number().int().positive())
+  .min(1, 'Select at least one list.')
+  .max(100, 'Select at most 100 lists at once.')
+  .transform((ids) => [...new Set(ids)]);
+
+/** The lists a bulk action covers: ticked ids, or every list matching the table's search and filters. */
+const bulkTargetSchema = z.object({ ids: bulkIdsSchema.optional(), filter: listFilterSchema.optional() });
+const oneTarget = (v: { ids?: unknown; filter?: unknown }) =>
+  (v.ids === undefined) !== (v.filter === undefined);
+const TARGET_MESSAGE = 'Select lists, or all matching lists.';
+
+export const bulkActionSchema = bulkTargetSchema
+  .extend({
+    action: z.enum([
+      'scrape',
+      'rescrape',
+      'RETRY_FAILED',
+      'RETRY_RATE_LIMITED',
+      'RETRY_BUDGET',
+      'RETRY_CAPPED',
+      'REBUILD',
+      'cancel',
+    ]),
+  })
+  .refine(oneTarget, TARGET_MESSAGE);
+export const bulkDeleteSchema = bulkTargetSchema.refine(oneTarget, TARGET_MESSAGE);
+
+export type BulkActionInput = z.infer<typeof bulkActionSchema>;
+export type ListFilter = z.infer<typeof listFilterSchema>;

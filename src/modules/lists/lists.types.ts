@@ -60,3 +60,9 @@ export interface ImportFileReport {
   jobId?: number;
   error?: string;
 }
+
+/** The outcome of an action on several lists: how many it ran for, and which it skipped and why. */
+export interface BulkResult {
+  done: number;
+  skipped: { id: number; name: string; reason: string }[];
+}

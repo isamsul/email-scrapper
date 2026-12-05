@@ -104,13 +104,25 @@ export const jobsService = {
     return this.get(id);
   },
 
-  /** Runs a failed or cancelled job again as a new job of the same kind. */
+  /** Runs a failed or cancelled job again: the same job goes back to the queue and continues from its stored sites. */
   async requeue(id: number, actor: SessionUser, ip: string): Promise<JobDto> {
     const j = await this.get(id);
     if (j.status !== 'FAILED' && j.status !== 'CANCELLED')
       throw AppError.conflict('Only failed or cancelled jobs can run again.');
     const rescrape = await jobsRepository.wasRescrape(id); // a plain requeue of a re-scrape would crawl nothing
-    return this.enqueue({ listId: j.listId, kind: j.kind, priority: j.priority, rescrape }, actor, ip);
+    let res: { listId: number } | null;
+    try {
+      res = await jobsRepository.rerun(id, rescrape);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002')
+        throw AppError.conflict('This list already has a job queued or running.');
+      throw err;
+    }
+    if (!res) throw AppError.conflict('Only failed or cancelled jobs can run again.');
+    await auditService.record({ actorId: actor.id, action: 'job.requeue', target: `job:${id}`, ip });
+    await notify(CHANNELS.jobs, { jobId: id });
+    await notify(CHANNELS.events, { listId: res.listId, jobId: id });
+    return this.get(id);
   },
 
   async setPriority(id: number, priority: number, actor: SessionUser, ip: string): Promise<JobDto> {

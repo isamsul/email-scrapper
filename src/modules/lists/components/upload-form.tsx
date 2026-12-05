@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { FileDrop } from '@/components/ui/file-drop';
 import { describedBy, FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { RangeSlider } from '@/components/ui/range-slider';
 import { zodFieldErrors } from '@/server/errors/normalize';
@@ -15,6 +14,7 @@ import type { CategoryDto } from '@/modules/categories/categories.types';
 import { importListsAction } from '../lists.actions';
 import { importOptionsSchema, uploadFilesSchema } from '../lists.schema';
 import type { ImportFileReport } from '../lists.types';
+import { CategoryCombobox } from './category-combobox';
 import { ImportReport } from './import-report';
 
 type Start = 'now' | 'later' | 'manual';
@@ -41,7 +41,6 @@ const START_OPTIONS = [
 export function UploadForm({ categories }: { categories: CategoryDto[] }) {
   const [files, setFiles] = useState<File[]>([]);
   const [categoryId, setCategoryId] = useState(String(categories[0]?.id ?? ''));
-  const [newCategory, setNewCategory] = useState('');
   const [start, setStart] = useState<Start>('now');
   const [runAt, setRunAt] = useState('');
   const [priority, setPriority] = useState(0);
@@ -53,8 +52,7 @@ export function UploadForm({ categories }: { categories: CategoryDto[] }) {
   const validate = (): Errors | null => {
     const fileCheck = uploadFilesSchema.safeParse(files);
     const opts = importOptionsSchema.safeParse({
-      categoryId: newCategory ? undefined : categoryId || undefined,
-      newCategory,
+      categoryId: categoryId || undefined,
       start,
       runAt,
       priority,
@@ -72,8 +70,7 @@ export function UploadForm({ categories }: { categories: CategoryDto[] }) {
     if (errs) return;
     const fd = new FormData();
     for (const f of files) fd.append('files', f);
-    if (newCategory) fd.set('newCategory', newCategory);
-    else fd.set('categoryId', categoryId);
+    fd.set('categoryId', categoryId);
     fd.set('start', start);
     if (start === 'later' && runAt) fd.set('runAt', new Date(runAt).toISOString());
     fd.set('priority', String(priority));
@@ -109,35 +106,31 @@ export function UploadForm({ categories }: { categories: CategoryDto[] }) {
           id="categoryId"
           label="Category"
           error={errors.categoryId}
-          hint="Lists are grouped by category; exports can combine a category."
+          hint="Lists are grouped by category. Search, or type a new name to create one."
         >
-          <NativeSelect
+          <CategoryCombobox
             id="categoryId"
+            categories={categories}
             value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            disabled={pending || !!newCategory}
-            aria-invalid={!!errors.categoryId}
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={setCategoryId}
+            disabled={pending}
+            invalid={!!errors.categoryId}
+            aria-describedby={describedBy('categoryId', true, errors.categoryId)}
+          />
         </FormField>
         <FormField
-          id="newCategory"
-          label="…or a new category"
-          error={errors.newCategory}
-          hint="Leave empty to use the one on the left."
+          id="priority"
+          label={`Priority: ${priority > 0 ? '+' : ''}${priority}`}
+          hint="Higher runs first; jobs of equal priority run in the order they were queued."
         >
-          <Input
-            id="newCategory"
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
+          <RangeSlider
+            id="priority"
+            min={-10}
+            max={10}
+            step={1}
+            value={priority}
+            onChange={(e) => setPriority(Number(e.target.value))}
             disabled={pending}
-            placeholder="e.g. dentists-au"
-            aria-invalid={!!errors.newCategory}
           />
         </FormField>
       </div>
@@ -162,22 +155,6 @@ export function UploadForm({ categories }: { categories: CategoryDto[] }) {
           />
         </FormField>
       )}
-      <FormField
-        id="priority"
-        label={`Priority: ${priority > 0 ? '+' : ''}${priority}`}
-        hint="Higher runs first; jobs of equal priority run in the order they were queued."
-      >
-        <RangeSlider
-          id="priority"
-          min={-10}
-          max={10}
-          step={1}
-          value={priority}
-          onChange={(e) => setPriority(Number(e.target.value))}
-          disabled={pending}
-          className="max-w-sm"
-        />
-      </FormField>
       <div>
         <Button type="submit" loading={pending} size="lg">
           {pending ? 'Uploading…' : 'Import lists'}
