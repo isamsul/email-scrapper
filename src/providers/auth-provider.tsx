@@ -6,8 +6,8 @@ import type { SessionUser } from '@/modules/users/users.types';
 const AuthContext = createContext<Promise<SessionUser | null> | null>(null);
 
 /**
- * Shares the signed-in user with Client Components. The server creates the promise inside a Suspense boundary
- * and passes it without awaiting, so the page shell never waits for the session (Next.js Cache Components).
+ * Shares the signed-in user with Client Components. The server creates the promise inside a page's Suspense boundary
+ * (its `loading.tsx`) and passes it without awaiting, so the page shell never waits for the session (Next.js Cache Components).
  */
 export function AuthProvider({
   userPromise,

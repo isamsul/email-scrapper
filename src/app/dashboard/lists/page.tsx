@@ -1,6 +1,7 @@
 import { Download, ListChecks, Upload } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AuthBoundary } from '@/components/layout/auth-boundary';
 import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
@@ -46,97 +47,99 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
     status: listStatusSchema.safeParse(params.status).data,
   };
   return (
-    <FillPage>
-      <LiveRefresh />
-      <PageHeader
-        title="Lists"
-        description="Every uploaded list, its status and the emails found."
-        actions={
-          <>
-            <Link href="/dashboard/emails" className={buttonVariants({ variant: 'outline' })}>
-              <Download aria-hidden /> Export
-            </Link>
-            <Link href="/dashboard/upload" className={buttonVariants()}>
-              <Upload aria-hidden /> Upload lists
-            </Link>
-          </>
-        }
-      />
-      <ListSelectionProvider ids={ids} total={meta?.total ?? ids.length} filter={filter}>
-        <Card className={FILL_CARD}>
-          <FilterBar
-            action={PATH}
-            q={params.q}
-            placeholder="Search lists by name or file"
-            hidden={{ sort: params.sort, order: params.order }}
-            filtered={!!(params.q || params.categoryId || params.status)}
-            clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
-          >
-            <div className="w-52">
-              <label htmlFor="categoryId" className="sr-only">
-                Categories
-              </label>
-              <FormMultiSelect
-                id="categoryId"
-                name="categoryId"
-                defaultValue={params.categoryId ?? ''}
-                placeholder="All categories"
-                noun="categories"
-                searchPlaceholder="Search categories…"
-                emptyText="No category found."
-                options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+    <AuthBoundary>
+      <FillPage>
+        <LiveRefresh />
+        <PageHeader
+          title="Lists"
+          description="Every uploaded list, its status and the emails found."
+          actions={
+            <>
+              <Link href="/dashboard/emails" className={buttonVariants({ variant: 'outline' })}>
+                <Download aria-hidden /> Export
+              </Link>
+              <Link href="/dashboard/upload" className={buttonVariants()}>
+                <Upload aria-hidden /> Upload lists
+              </Link>
+            </>
+          }
+        />
+        <ListSelectionProvider ids={ids} total={meta?.total ?? ids.length} filter={filter}>
+          <Card className={FILL_CARD}>
+            <FilterBar
+              action={PATH}
+              q={params.q}
+              placeholder="Search lists by name or file"
+              hidden={{ sort: params.sort, order: params.order }}
+              filtered={!!(params.q || params.categoryId || params.status)}
+              clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
+            >
+              <div className="w-52">
+                <label htmlFor="categoryId" className="sr-only">
+                  Categories
+                </label>
+                <FormMultiSelect
+                  id="categoryId"
+                  name="categoryId"
+                  defaultValue={params.categoryId ?? ''}
+                  placeholder="All categories"
+                  noun="categories"
+                  searchPlaceholder="Search categories…"
+                  emptyText="No category found."
+                  options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+                />
+              </div>
+              <div className="w-36">
+                <label htmlFor="status" className="sr-only">
+                  Status
+                </label>
+                <FormSelect
+                  autoSubmit
+                  id="status"
+                  name="status"
+                  defaultValue={params.status ?? ''}
+                  options={[
+                    { value: '', label: 'Any status' },
+                    ...STATUSES.map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase() })),
+                  ]}
+                />
+              </div>
+            </FilterBar>
+            {lists.length ? (
+              <ListsTable
+                lists={lists}
+                sort={params.sort ?? 'createdAt'}
+                order={(params.order as 'asc' | 'desc' | undefined) ?? 'desc'}
+                sortHref={(field, order) => href({ sort: field, order, page: undefined })}
               />
-            </div>
-            <div className="w-36">
-              <label htmlFor="status" className="sr-only">
-                Status
-              </label>
-              <FormSelect
-                autoSubmit
-                id="status"
-                name="status"
-                defaultValue={params.status ?? ''}
-                options={[
-                  { value: '', label: 'Any status' },
-                  ...STATUSES.map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase() })),
-                ]}
+            ) : (
+              <EmptyState
+                className="min-h-0 flex-1"
+                icon={ListChecks}
+                title="No lists found"
+                description={
+                  params.q || params.categoryId || params.status
+                    ? 'Try other filters or another search.'
+                    : 'Upload your first CSV list to get started.'
+                }
               />
-            </div>
-          </FilterBar>
-          {lists.length ? (
-            <ListsTable
-              lists={lists}
-              sort={params.sort ?? 'createdAt'}
-              order={(params.order as 'asc' | 'desc' | undefined) ?? 'desc'}
-              sortHref={(field, order) => href({ sort: field, order, page: undefined })}
-            />
-          ) : (
-            <EmptyState
-              className="min-h-0 flex-1"
-              icon={ListChecks}
-              title="No lists found"
-              description={
-                params.q || params.categoryId || params.status
-                  ? 'Try other filters or another search.'
-                  : 'Upload your first CSV list to get started.'
-              }
-            />
-          )}
-          {meta && meta.total !== null && (
-            <div className="shrink-0 border-t px-5 py-3">
-              <Pagination
-                page={meta.page}
-                totalPage={meta.totalPage ?? 1}
-                total={meta.total}
-                limit={meta.limit}
-                href={(p) => href({ page: p })}
-                pageSize={pageSizeProps('lists', PATH, params, limit)}
-              />
-            </div>
-          )}
-        </Card>
-        <ListBulkBar />
-      </ListSelectionProvider>
-    </FillPage>
+            )}
+            {meta && meta.total !== null && (
+              <div className="shrink-0 border-t px-5 py-3">
+                <Pagination
+                  page={meta.page}
+                  totalPage={meta.totalPage ?? 1}
+                  total={meta.total}
+                  limit={meta.limit}
+                  href={(p) => href({ page: p })}
+                  pageSize={pageSizeProps('lists', PATH, params, limit)}
+                />
+              </div>
+            )}
+          </Card>
+          <ListBulkBar />
+        </ListSelectionProvider>
+      </FillPage>
+    </AuthBoundary>
   );
 }

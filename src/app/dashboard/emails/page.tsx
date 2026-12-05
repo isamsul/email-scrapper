@@ -70,7 +70,14 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title="Emails"
         description="Every email found, across all lists. Search and filter, then export exactly what you see."
-        actions={<ExportDialog params={pickFilter(params)} categories={categories} lists={lists} />}
+        actions={
+          <ExportDialog
+            params={pickFilter(params)}
+            keep={{ sort: params.sort, order: params.order, limit: params.limit }}
+            categories={categories}
+            lists={lists}
+          />
+        }
       />
       {error && (
         <Alert tone="danger" className="mb-4 shrink-0">

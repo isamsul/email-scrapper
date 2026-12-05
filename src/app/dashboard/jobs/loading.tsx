@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from '@/components/layout/page-skeleton';
+export { JobsSkeleton as default } from '@/components/layout/page-skeletons';

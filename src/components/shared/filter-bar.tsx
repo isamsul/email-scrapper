@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePendingSignal } from '@/providers/navigation-progress-provider';
+import { LinkPending } from './link-pending';
 
 const DEBOUNCE_MS = 350;
 
@@ -35,6 +37,7 @@ export function FilterBar({ action, q, placeholder, hidden, children, clearHref,
   const lastSubmitted = useRef(q ?? '');
   const [text, setText] = useState(q ?? '');
   const [pending, start] = useTransition();
+  usePendingSignal(pending);
 
   // The URL changed from outside (Clear, back/forward): show its search text.
   useEffect(() => {
@@ -109,6 +112,7 @@ export function FilterBar({ action, q, placeholder, hidden, children, clearHref,
       {filtered && clearHref && (
         <Link href={clearHref as Route} className={buttonVariants({ variant: 'ghost' })}>
           <X aria-hidden /> Clear
+          <LinkPending />
         </Link>
       )}
     </form>

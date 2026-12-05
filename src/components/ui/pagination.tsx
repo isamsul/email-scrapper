@@ -2,6 +2,7 @@ import { cn } from 'cn';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { LinkPending } from '@/components/shared/link-pending';
 import type { PageSizeProps } from '@/lib/page-size';
 import { PageSizeSelect } from './page-size-select';
 
@@ -71,6 +72,7 @@ export function Pagination({
                 rel="prev"
               >
                 <ChevronLeft className="size-4" aria-hidden />
+                <LinkPending />
               </Link>
             ) : (
               <span className={cn(item, 'opacity-40')} aria-hidden>
@@ -96,6 +98,7 @@ export function Pagination({
                   )}
                 >
                   {p}
+                  <LinkPending />
                 </Link>
               </li>
             ),
@@ -110,6 +113,7 @@ export function Pagination({
                 rel="next"
               >
                 <ChevronRight className="size-4" aria-hidden />
+                <LinkPending />
               </Link>
             ) : (
               <span className={cn(item, 'opacity-40')} aria-hidden>

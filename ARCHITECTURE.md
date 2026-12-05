@@ -232,8 +232,12 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 - Live progress (ADR-003): the worker NOTIFYs `scraper_events`; `GET /api/v1/events` (one shared LISTEN connection
   per web process) streams a data-less ping over SSE; `useLiveRefresh()` calls `router.refresh()` (throttled,
   paused in hidden tabs). The browser never fetches data from the API itself.
+- Table changes (search, filters, sort, page, page size, tabs) are client navigations to the same page with new
+  search params. They report their pending state (`useLinkStatus` via `LinkPending`, or a transition via
+  `usePendingSignal`) to `NavigationProgressProvider`, and `TopProgressBar` shows it on the top bar.
 - Downloads: the Export CSV dialog on `/dashboard/emails` is a GET form to `/api/v1/exports/csv`; the browser saves the
-  streamed file. The dialog's row count comes from a Server Action (`countExportAction`) that calls `/exports/count`.
+  streamed file. The dialog's row count comes from a Server Action (`countExportAction`) that calls `/exports/count`; its
+  filter options also replace the table's URL (`useTableSync`), so the table follows the dialog.
 
 ## 9. Security
 

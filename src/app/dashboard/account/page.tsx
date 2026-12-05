@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AuthBoundary } from '@/components/layout/auth-boundary';
 import { PageHeader } from '@/components/layout/page-header';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: 'Account' };
 export default async function AccountPage() {
   const { data: me } = await getMe();
   return (
-    <>
+    <AuthBoundary>
       <PageHeader title="Account" />
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         <Card>
@@ -66,6 +67,6 @@ export default async function AccountPage() {
           </Card>
         </div>
       </div>
-    </>
+    </AuthBoundary>
   );
 }

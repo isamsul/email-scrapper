@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from '@/components/layout/page-skeleton';
+export { EmailsSkeleton as default } from '@/components/layout/page-skeletons';

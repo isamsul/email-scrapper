@@ -19,7 +19,8 @@ const HALF_WIDTH = 128; // half of max-w-64: keeps a centered bubble inside the 
 /**
  * A tooltip shown on hover and on keyboard focus of the wrapped control; its text is the control's description
  * (aria-describedby). The bubble is `position: fixed`, so a scrolling ancestor (a table) never clips it and it
- * never adds a scrollbar. Esc, scrolling and resizing hide it.
+ * never adds a scrollbar. Esc, scrolling and resizing hide it. Do not put it inside an element with a CSS
+ * transform (`translate`, `scale`, …): that element becomes the containing block of `fixed` and shifts the bubble.
  */
 export function Tooltip({ content, side = 'top', align = 'center', children, className }: TooltipProps) {
   const id = useId();

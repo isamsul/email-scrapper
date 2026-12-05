@@ -96,7 +96,9 @@ export function ListBulkBar() {
     <div
       role="toolbar"
       aria-label="Actions for the selected lists"
-      className="fixed bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-0.5 rounded-xl border bg-surface-raised p-1.5 shadow-lg motion-safe:animate-slide-up lg:left-[calc(50%+7.5rem)] lg:max-w-[calc(100vw-17rem)]"
+      // Centered with auto margins, not a translate: a transformed ancestor would become the containing block of the
+      // tooltips (position: fixed) and push their bubbles out of place. From `lg` it centers in the area beside the sidebar.
+      className="fixed inset-x-0 bottom-4 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-0.5 rounded-xl border bg-surface-raised p-1.5 shadow-lg motion-safe:animate-slide-up lg:left-60 lg:max-w-[calc(100vw-17rem)]"
     >
       <SelectedCount />
       <Tooltip content="Clear selection (Esc)">

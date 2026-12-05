@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { LinkPending } from '@/components/shared/link-pending';
 
 export interface Chip {
   label: string;
@@ -22,6 +23,7 @@ export function FilterChips({ chips }: { chips: Chip[] }) {
           >
             {c.label}
             <X aria-hidden className="size-3" />
+            <LinkPending />
           </Link>
         </li>
       ))}

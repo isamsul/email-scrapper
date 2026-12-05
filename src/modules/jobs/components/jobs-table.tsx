@@ -1,8 +1,12 @@
+import { Eye } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { LinkPending } from '@/components/shared/link-pending';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
+import { Tooltip } from '@/components/ui/tooltip';
 import { formatRelative } from '@/lib/format';
 import { JOB_KIND_LABEL, type JobDto } from '../jobs.types';
 import { JobActions } from './job-actions';
@@ -67,7 +71,19 @@ export function JobsTable({ jobs, caption = 'Scrape jobs', wrapperClassName, fil
               <time dateTime={j.createdAt}>{formatRelative(j.createdAt)}</time>
             </Td>
             <Td className="text-right">
-              <JobActions id={j.id} status={j.status} priority={j.priority} />
+              <div className="flex items-center justify-end gap-1">
+                <Tooltip content="View list details">
+                  <Link
+                    href={`/dashboard/lists/${j.listId}` as Route}
+                    aria-label={`View ${j.listName}`}
+                    className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                  >
+                    <Eye aria-hidden />
+                    <LinkPending />
+                  </Link>
+                </Tooltip>
+                <JobActions id={j.id} status={j.status} priority={j.priority} />
+              </div>
             </Td>
           </Tr>
         ))}

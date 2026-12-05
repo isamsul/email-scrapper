@@ -9,6 +9,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <header className="flex h-14 items-center justify-between px-4 sm:px-6">
         <Link
           href="/login"
+          prefetch={false}
           aria-label="Sign in"
           className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >

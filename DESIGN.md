@@ -63,8 +63,13 @@ active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) a
 
 ## Motion
 
-150–200 ms, ease-out; only opacity and transform (`fade-in`, `scale-in`, `slide-up`, `shimmer`). Always behind
-`motion-safe:`; `prefers-reduced-motion: reduce` also disables animations globally in the base layer.
+150–200 ms, ease-out; only opacity and transform (`fade-in`, `scale-in`, `slide-up`, `shimmer`, `progress`). Always
+behind `motion-safe:`; `prefers-reduced-motion: reduce` also disables animations globally in the base layer.
+
+Table loading: a search, filter, sort, page, page-size or tab change keeps the table in place and shows the top bar's
+loading line instead (`TopProgressBar`, a `primary` sweep on the top bar's bottom edge, fading in after 150 ms; a
+still line with reduced motion). A new URL-driven table control reports itself: `<LinkPending />` inside a `<Link>`,
+or `usePendingSignal(pending)` with the `useTransition` that wraps its `router.replace`. Live refreshes don't show it.
 
 ## Layout
 
@@ -79,8 +84,9 @@ active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) a
 
 A filter bar (search, multi-selects, a switch, a popover for domain endings), removable chips under it for the
 popover's filters, the table, then pagination. All state is in the URL. The header's primary action opens a Modal
-that starts from the table's filters and shows a live summary (row count, file name) in its footer; the download is a
-plain GET form, so it works for any size.
+that starts from the table's filters and shows a live summary (row count, file name) in its footer; its filter options
+(not the columns) also drive the table behind it after a short pause, so the table always shows what the file will
+have. The download is a plain GET form, so it works for any size.
 
 ## Writing
 
