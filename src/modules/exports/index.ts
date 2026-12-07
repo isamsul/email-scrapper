@@ -1,1 +1,7 @@
-export { exportQuerySchema, type ExportQuery } from './exports.schema';
+export {
+  emailFilterSchema,
+  exportParamsSchema,
+  exportQuerySchema,
+  type ExportParams,
+  type ExportQuery,
+} from './exports.schema';

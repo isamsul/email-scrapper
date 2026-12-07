@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from '@/components/layout/page-skeleton';
+export { AccountSkeleton as default } from '@/components/layout/form-skeletons';

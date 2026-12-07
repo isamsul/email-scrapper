@@ -12,8 +12,8 @@ const FAILURE: Record<string, string> = {
 };
 
 /**
- * The export form is a plain browser navigation, so a failure (empty category, bad filter, expired session) would
- * show the API's JSON. For those requests it becomes a redirect back to the form with a readable message. API
+ * The export dialog is a plain browser navigation, so a failure (empty category, bad filter, expired session) would
+ * show the API's JSON. For those requests it becomes a redirect back to the emails page with a readable message. API
  * clients (no `Accept: text/html`) still get the JSON envelope. The Location is relative, so it works behind a proxy.
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<Record<string, never>> }) {
@@ -25,6 +25,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<Record<string
     .catch(() => null)) as { error?: { code?: string } } | null;
   const code = body?.error?.code ?? '';
   const location =
-    code === 'UNAUTHORIZED' ? '/login?expired=1' : `/dashboard/exports?error=${FAILURE[code] ?? 'failed'}`;
+    code === 'UNAUTHORIZED' ? '/login?expired=1' : `/dashboard/emails?error=${FAILURE[code] ?? 'failed'}`;
   return new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } });
 }

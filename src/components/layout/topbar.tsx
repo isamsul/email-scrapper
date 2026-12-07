@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Logo } from './logo';
 import { NavList } from './sidebar';
 import { ThemeToggle } from './theme-toggle';
+import { TopProgressBar } from './top-progress-bar';
 import { UserMenu } from './user-menu';
 
 /** The dashboard's top bar; on small screens it also holds the navigation (a <details> drawer). */
@@ -35,6 +36,7 @@ export function Topbar() {
           <UserMenu />
         </Suspense>
       </div>
+      <TopProgressBar />
     </header>
   );
 }

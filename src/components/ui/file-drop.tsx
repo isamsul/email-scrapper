@@ -82,7 +82,7 @@ export function FileDrop({
         />
       </label>
       {files.length > 0 && (
-        <ul className="grid gap-2" aria-label="Chosen files">
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Chosen files">
           {files.map((f) => (
             <li
               key={`${f.name}-${f.size}`}

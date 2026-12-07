@@ -131,21 +131,21 @@ scripts/                       build-worker.mjs, import-sqlite.ts
   (with the fields), `P2025`/`P2001` → 404, `P2003`/`P2014` → 409, `P2000`/`P2006`/`P2007`/`P2011`/`P2012` → 400,
   `P1001`/`P1002`/`P1017`/`P2024`/initialization → 503.
 
-| Method    | Path                                                                                                                                                                                      | Access                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| GET/POST  | `/users`                                                                                                                                                                                  | admin                                                     |
-| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                  | admin                                                     |
-| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                               | self or admin                                             |
-| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                    | user                                                      |
-| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                          | user                                                      |
-| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                        | user                                                      |
-| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                    | user                                                      |
-| DELETE    | `/lists/:id`                                                                                                                                                                              | admin                                                     |
-| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts` | user                                                      |
-| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                    | user                                                      |
-| GET       | `/exports/csv?lists=1,2                                                                                                                                                                   | categoryId=3&unique=1&include=.au&exclude=.gov&generic=1` | user |
-| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                 | user                                                      |
-| GET       | `/api/health`                                                                                                                                                                             | public                                                    |
+| Method    | Path                                                                                                                                                                                                     | Access        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| GET/POST  | `/users`                                                                                                                                                                                                 | admin         |
+| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                                 | admin         |
+| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                                              | self or admin |
+| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                                   | user          |
+| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                                         | user          |
+| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                                       | user          |
+| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                                   | user          |
+| DELETE    | `/lists/:id`                                                                                                                                                                                             | admin         |
+| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts`                | user          |
+| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                                   | user          |
+| GET       | `/exports/emails` (the table, paginated) · `/exports/count` · `/exports/lists` · `/exports/csv` (same filter: `q`, `lists`, `categoryId`, `unique`, `include`, `exclude`, `generic`; CSV also `columns`) | user          |
+| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                                | user          |
+| GET       | `/api/health`                                                                                                                                                                                            | public        |
 
 ## 6. Database
 
@@ -232,7 +232,12 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 - Live progress (ADR-003): the worker NOTIFYs `scraper_events`; `GET /api/v1/events` (one shared LISTEN connection
   per web process) streams a data-less ping over SSE; `useLiveRefresh()` calls `router.refresh()` (throttled,
   paused in hidden tabs). The browser never fetches data from the API itself.
-- Downloads: the export form is a GET form to `/api/v1/exports/csv`; the browser saves the streamed file.
+- Table changes (search, filters, sort, page, page size, tabs) are client navigations to the same page with new
+  search params. They report their pending state (`useLinkStatus` via `LinkPending`, or a transition via
+  `usePendingSignal`) to `NavigationProgressProvider`, and `TopProgressBar` shows it on the top bar.
+- Downloads: the Export CSV dialog on `/dashboard/emails` is a GET form to `/api/v1/exports/csv`; the browser saves the
+  streamed file. The dialog's row count comes from a Server Action (`countExportAction`) that calls `/exports/count`; its
+  filter options also replace the table's URL (`useTableSync`), so the table follows the dialog.
 
 ## 9. Security
 
@@ -301,6 +306,11 @@ that safe); run several web containers behind a load balancer once the rate limi
 - **ADR-005 Streaming CSV export on request.** Keyset batches of 2,000 rows keep memory flat; `unique` keeps a
   Set of seen emails (~80 MB per million). Background export jobs to object storage are the next step if a single
   export grows past several million rows.
+- **ADR-005b Emails page filters run in SQL.** The emails table, the count and the CSV share one filter schema
+  (`exports.schema.ts`). `exports.sql.ts` turns the search and the domain-ending rules into SQL that equals the
+  scraper's `keepEmail` (checked row by row against it); "each email once" is `DISTINCT ON (email COLLATE "C")` in
+  export order (category, list, position), so the table, the count and the file agree. One page costs about half a
+  second at ~200k rows; add a de-duplicated projection if it grows well past a million.
 - **ADR-006 In-memory login rate limiter.** One web process; swap the `RateLimiter` implementation for a
   PostgreSQL or Redis store before running several web instances.
 - **ADR-007 Static CSP without nonces.** A nonce makes every page dynamic and gives up the prerendered shell

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
+import { LinkPending } from '@/components/shared/link-pending';
 
 interface TableProps extends ComponentProps<'table'> {
   caption?: ReactNode;
@@ -87,6 +88,7 @@ export function SortHeader({ label, field, sort, order, href, className }: SortH
       >
         {label}
         <Icon aria-hidden className="size-3" />
+        <LinkPending />
       </Link>
     </Th>
   );

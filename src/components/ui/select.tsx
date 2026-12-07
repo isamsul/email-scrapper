@@ -37,7 +37,8 @@ interface SelectProps<V extends string> {
 
 /**
  * A custom single-select (WAI-ARIA combobox + listbox pattern): arrow keys move, Enter/Space pick, Esc closes,
- * typing a letter jumps to the next option starting with it. Use NativeSelect for long lists.
+ * typing a letter jumps to the next option starting with it. In a plain <form> use FormSelect (it adds the
+ * hidden input); the platform's own NativeSelect is still there, but its popup closed at once for some users.
  */
 export function Select<V extends string>({
   id,

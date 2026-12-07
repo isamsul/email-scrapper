@@ -6,8 +6,17 @@ import { AppError } from '@/server/errors';
 import type { PageMeta, Paginated } from '@/server/http/contract';
 import { importLists } from './lists.import';
 import { listsRepository } from './lists.repository';
-import type { EmailListQuery, ImportOptions, ListListQuery, SiteListQuery } from './lists.schema';
+import { planAction } from './lists.rules';
 import type {
+  BulkActionInput,
+  EmailListQuery,
+  ImportOptions,
+  ListListQuery,
+  SiteListQuery,
+} from './lists.schema';
+import { MAX_BULK_MATCHING } from './lists.schema';
+import type {
+  BulkResult,
   EmailRowDto,
   ImportFileReport,
   ListDetailDto,
@@ -89,5 +98,86 @@ export const listsService = {
       meta: { name: l.name },
       ip,
     });
+  },
+
+  /**
+   * One action on several lists, one after the other. A list it does not apply to (nothing to retry, a job is
+   * already active, deleted meanwhile) is skipped with its reason; it never fails the others.
+   */
+  /** The ticked ids, or every list matching the filters (refused above MAX_BULK_MATCHING). */
+  async targetIds(target: Pick<BulkActionInput, 'ids' | 'filter'>): Promise<number[]> {
+    if (target.ids) return target.ids;
+    const ids = await listsRepository.idsMatching(
+      target.filter ?? { q: undefined, categoryId: undefined },
+      MAX_BULK_MATCHING,
+    );
+    if (!ids.length) throw AppError.conflict('No list matches the current filters.');
+    if (ids.length > MAX_BULK_MATCHING)
+      throw AppError.badRequest(
+        `More than ${MAX_BULK_MATCHING.toLocaleString()} lists match. Narrow the filters first.`,
+      );
+    return ids;
+  },
+
+  async bulk(
+    target: Pick<BulkActionInput, 'ids' | 'filter'>,
+    action: BulkActionInput['action'],
+    actor: SessionUser,
+    ip: string,
+  ): Promise<BulkResult> {
+    const ids = await this.targetIds(target);
+    const result: BulkResult = { done: 0, skipped: [] };
+    for (const id of ids) {
+      let name = `List ${id}`;
+      try {
+        const list = await this.get(id);
+        name = list.name;
+        if (action === 'cancel') {
+          if (!list.activeJobId) throw AppError.conflict('no active job');
+          await jobsService.cancel(list.activeJobId, actor, ip);
+        } else {
+          const plan = planAction(list, action);
+          if ('skip' in plan) throw AppError.conflict(plan.skip);
+          await jobsService.enqueue(
+            { listId: id, kind: plan.kind, rescrape: plan.rescrape, priority: 0 },
+            actor,
+            ip,
+          );
+        }
+        result.done += 1;
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+        result.skipped.push({ id, name, reason: err.message });
+      }
+    }
+    await auditService.record({
+      actorId: actor.id,
+      action: 'list.bulk',
+      meta: { action, ...(target.ids ? { ids } : { matching: ids.length }), done: result.done },
+      ip,
+    });
+    return result;
+  },
+
+  /** Deletes several lists; one with an active job (or already gone) is skipped with its reason. */
+  async bulkDelete(
+    target: Pick<BulkActionInput, 'ids' | 'filter'>,
+    actor: SessionUser,
+    ip: string,
+  ): Promise<BulkResult> {
+    const ids = await this.targetIds(target);
+    const result: BulkResult = { done: 0, skipped: [] };
+    for (const id of ids) {
+      let name = `List ${id}`;
+      try {
+        name = (await this.get(id)).name;
+        await this.delete(id, actor, ip);
+        result.done += 1;
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+        result.skipped.push({ id, name, reason: err.message });
+      }
+    }
+    return result;
   },
 };

@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from '@/components/layout/page-skeleton';
+export { ListDetailSkeleton as default } from '@/components/layout/page-skeletons';

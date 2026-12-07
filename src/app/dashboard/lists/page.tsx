@@ -1,162 +1,145 @@
-import { ListChecks, Upload } from 'lucide-react';
-import type { Metadata, Route } from 'next';
+import { Download, ListChecks, Upload } from 'lucide-react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AuthBoundary } from '@/components/layout/auth-boundary';
 import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
 import { LiveRefresh } from '@/components/shared/live-refresh';
-import { StatusBadge } from '@/components/shared/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { NativeSelect } from '@/components/ui/native-select';
+import { FormMultiSelect } from '@/components/ui/form-multi-select';
+import { FormSelect } from '@/components/ui/form-select';
 import { Pagination } from '@/components/ui/pagination';
-import { SortHeader, Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
-import { formatRelative } from '@/lib/format';
+import { pageSizeProps } from '@/lib/page-size';
+import { readPageSize } from '@/lib/page-size.server';
 import { flatParams, hrefWith, type SearchParams } from '@/lib/search-params';
 import { getCategories } from '@/modules/categories/categories.queries';
-import { DeleteListButton } from '@/modules/lists/components/delete-list-button';
+import { ListBulkBar } from '@/modules/lists/components/list-bulk-bar';
+import { ListSelectionProvider } from '@/modules/lists/components/list-selection';
+import { ListsTable } from '@/modules/lists/components/lists-table';
 import { getLists } from '@/modules/lists/lists.queries';
+import { listStatusSchema, type ListFilter } from '@/modules/lists/lists.schema';
 
 export const metadata: Metadata = { title: 'Lists' };
 
 const STATUSES = ['IDLE', 'QUEUED', 'RUNNING', 'DONE', 'FAILED'] as const;
+const PATH = '/dashboard/lists';
 
 export default async function ListsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = flatParams(await searchParams);
+  const limit = await readPageSize('lists', params, 20);
   const [{ data: lists, meta }, { data: categories }] = await Promise.all([
-    getLists(params),
+    getLists({ ...params, limit: String(limit) }),
     getCategories(),
   ]);
-  const href = (patch: Record<string, string | number | undefined>) =>
-    hrefWith('/dashboard/lists', params, patch);
-  const sortHref = (field: string, order: 'asc' | 'desc') => href({ sort: field, order, page: undefined });
-  const sort = params.sort ?? 'createdAt';
-  const order = (params.order as 'asc' | 'desc' | undefined) ?? 'desc';
+  const href = (patch: Record<string, string | number | undefined>) => hrefWith(PATH, params, patch);
+  const ids = lists.map((l) => l.id);
+  // The search and filters in the shape the bulk actions take, for "select all matching".
+  const categoryIds = (params.categoryId ?? '')
+    .split(',')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+  const filter: ListFilter = {
+    q: params.q?.trim() || undefined,
+    categoryId: categoryIds.length ? categoryIds : undefined,
+    status: listStatusSchema.safeParse(params.status).data,
+  };
   return (
-    <FillPage>
-      <LiveRefresh />
-      <PageHeader
-        title="Lists"
-        description="Every uploaded list, its status and the emails found."
-        actions={
-          <Link href="/dashboard/upload" className={buttonVariants()}>
-            <Upload aria-hidden /> Upload lists
-          </Link>
-        }
-      />
-      <Card className={FILL_CARD}>
-        <FilterBar
-          action="/dashboard/lists"
-          q={params.q}
-          placeholder="Search lists by name or file"
-          hidden={{ sort: params.sort, order: params.order }}
-          filtered={!!(params.q || params.categoryId || params.status)}
-          clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
-        >
-          <div className="w-44">
-            <label htmlFor="categoryId" className="sr-only">
-              Category
-            </label>
-            <NativeSelect id="categoryId" name="categoryId" defaultValue={params.categoryId ?? ''}>
-              <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="w-36">
-            <label htmlFor="status" className="sr-only">
-              Status
-            </label>
-            <NativeSelect id="status" name="status" defaultValue={params.status ?? ''}>
-              <option value="">Any status</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s[0] + s.slice(1).toLowerCase()}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        </FilterBar>
-        {lists.length ? (
-          <Table caption="Lists" fill>
-            <THead>
-              <Tr>
-                <SortHeader label="Name" field="name" sort={sort} order={order} href={sortHref} />
-                <Th>Category</Th>
-                <Th>Status</Th>
-                <SortHeader
-                  label="Sites"
-                  field="siteCount"
-                  sort={sort}
-                  order={order}
-                  href={sortHref}
-                  className="text-right"
+    <AuthBoundary>
+      <FillPage>
+        <LiveRefresh />
+        <PageHeader
+          title="Lists"
+          description="Every uploaded list, its status and the emails found."
+          actions={
+            <>
+              <Link href="/dashboard/emails" className={buttonVariants({ variant: 'outline' })}>
+                <Download aria-hidden /> Export
+              </Link>
+              <Link href="/dashboard/upload" className={buttonVariants()}>
+                <Upload aria-hidden /> Upload lists
+              </Link>
+            </>
+          }
+        />
+        <ListSelectionProvider ids={ids} total={meta?.total ?? ids.length} filter={filter}>
+          <Card className={FILL_CARD}>
+            <FilterBar
+              action={PATH}
+              q={params.q}
+              placeholder="Search lists by name or file"
+              hidden={{ sort: params.sort, order: params.order }}
+              filtered={!!(params.q || params.categoryId || params.status)}
+              clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
+            >
+              <div className="w-52">
+                <label htmlFor="categoryId" className="sr-only">
+                  Categories
+                </label>
+                <FormMultiSelect
+                  id="categoryId"
+                  name="categoryId"
+                  defaultValue={params.categoryId ?? ''}
+                  placeholder="All categories"
+                  noun="categories"
+                  searchPlaceholder="Search categories…"
+                  emptyText="No category found."
+                  options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
                 />
-                <SortHeader
-                  label="Emails"
-                  field="emailCount"
-                  sort={sort}
-                  order={order}
-                  href={sortHref}
-                  className="text-right"
+              </div>
+              <div className="w-36">
+                <label htmlFor="status" className="sr-only">
+                  Status
+                </label>
+                <FormSelect
+                  autoSubmit
+                  id="status"
+                  name="status"
+                  defaultValue={params.status ?? ''}
+                  options={[
+                    { value: '', label: 'Any status' },
+                    ...STATUSES.map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase() })),
+                  ]}
                 />
-                <SortHeader label="Updated" field="updatedAt" sort={sort} order={order} href={sortHref} />
-                <Th>
-                  <span className="sr-only">Actions</span>
-                </Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {lists.map((l) => (
-                <Tr key={l.id}>
-                  <Td>
-                    <Link
-                      href={`/dashboard/lists/${l.id}` as Route}
-                      className="font-medium hover:text-primary hover:underline"
-                    >
-                      {l.name}
-                    </Link>
-                  </Td>
-                  <Td className="text-muted-foreground">{l.categoryName}</Td>
-                  <Td>
-                    <StatusBadge status={l.status} />
-                  </Td>
-                  <Td className="text-right tabular">{l.siteCount.toLocaleString()}</Td>
-                  <Td className="text-right tabular">{l.emailCount.toLocaleString()}</Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">
-                    <time dateTime={l.updatedAt}>{formatRelative(l.updatedAt)}</time>
-                  </Td>
-                  <Td className="text-right">
-                    <DeleteListButton id={l.id} name={l.name} status={l.status} />
-                  </Td>
-                </Tr>
-              ))}
-            </TBody>
-          </Table>
-        ) : (
-          <EmptyState
-            className="min-h-0 flex-1"
-            icon={ListChecks}
-            title="No lists found"
-            description={params.q ? 'Try another search.' : 'Upload your first CSV list to get started.'}
-          />
-        )}
-        {meta && meta.total !== null && (
-          <div className="shrink-0 border-t px-5 py-3">
-            <Pagination
-              page={meta.page}
-              totalPage={meta.totalPage ?? 1}
-              total={meta.total}
-              limit={meta.limit}
-              href={(p) => href({ page: p })}
-            />
-          </div>
-        )}
-      </Card>
-    </FillPage>
+              </div>
+            </FilterBar>
+            {lists.length ? (
+              <ListsTable
+                lists={lists}
+                sort={params.sort ?? 'createdAt'}
+                order={(params.order as 'asc' | 'desc' | undefined) ?? 'desc'}
+                sortHref={(field, order) => href({ sort: field, order, page: undefined })}
+              />
+            ) : (
+              <EmptyState
+                className="min-h-0 flex-1"
+                icon={ListChecks}
+                title="No lists found"
+                description={
+                  params.q || params.categoryId || params.status
+                    ? 'Try other filters or another search.'
+                    : 'Upload your first CSV list to get started.'
+                }
+              />
+            )}
+            {meta && meta.total !== null && (
+              <div className="shrink-0 border-t px-5 py-3">
+                <Pagination
+                  page={meta.page}
+                  totalPage={meta.totalPage ?? 1}
+                  total={meta.total}
+                  limit={meta.limit}
+                  href={(p) => href({ page: p })}
+                  pageSize={pageSizeProps('lists', PATH, params, limit)}
+                />
+              </div>
+            )}
+          </Card>
+          <ListBulkBar />
+        </ListSelectionProvider>
+      </FillPage>
+    </AuthBoundary>
   );
 }

@@ -1,6 +1,8 @@
 import { Briefcase, Inbox, ListChecks, Server, Upload } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
+import { AuthBoundary } from '@/components/layout/auth-boundary';
 import { PageHeader } from '@/components/layout/page-header';
 import { LiveRefresh } from '@/components/shared/live-refresh';
 import { StatCard } from '@/components/shared/stat-card';
@@ -14,13 +16,15 @@ import { getJobs } from '@/modules/jobs/jobs.queries';
 export const metadata: Metadata = { title: 'Overview' };
 
 export default async function OverviewPage() {
+  // The jobs table shows relative times ("5 min ago"), which read the clock: render at request time.
+  await connection();
   const [{ data: stats }, { data: jobs }] = await Promise.all([
     getStats(),
     getJobs({ limit: '8', sort: 'createdAt', order: 'desc' }),
   ]);
   const active = (stats.jobs.RUNNING ?? 0) + (stats.jobs.QUEUED ?? 0);
   return (
-    <>
+    <AuthBoundary>
       <LiveRefresh />
       <PageHeader
         title="Overview"
@@ -70,6 +74,6 @@ export default async function OverviewPage() {
           </CardContent>
         )}
       </Card>
-    </>
+    </AuthBoundary>
   );
 }
