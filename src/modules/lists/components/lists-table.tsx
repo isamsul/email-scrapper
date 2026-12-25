@@ -1,5 +1,6 @@
 import type { Route } from 'next';
 import Link from 'next/link';
+import { LocalDate } from '@/components/shared/local-date';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { SortHeader, Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { formatRelative } from '@/lib/format';
@@ -29,6 +30,7 @@ export function ListsTable({ lists, sort, order, sortHref }: ListsTableProps) {
           <Th>Status</Th>
           <SortHeader label="Sites" field="siteCount" className="text-right" {...sortable} />
           <SortHeader label="Emails" field="emailCount" className="text-right" {...sortable} />
+          <SortHeader label="Uploaded" field="uploadedAt" {...sortable} />
           <SortHeader label="Updated" field="updatedAt" {...sortable} />
           <Th>
             <span className="sr-only">Actions</span>
@@ -55,6 +57,9 @@ export function ListsTable({ lists, sort, order, sortHref }: ListsTableProps) {
             </Td>
             <Td className="text-right tabular">{l.siteCount.toLocaleString()}</Td>
             <Td className="text-right tabular">{l.emailCount.toLocaleString()}</Td>
+            <Td className="whitespace-nowrap text-muted-foreground">
+              <LocalDate iso={l.uploadedAt} />
+            </Td>
             <Td className="whitespace-nowrap text-muted-foreground">
               <time dateTime={l.updatedAt}>{formatRelative(l.updatedAt)}</time>
             </Td>

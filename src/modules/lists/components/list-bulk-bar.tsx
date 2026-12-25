@@ -1,72 +1,30 @@
 'use client';
 
 import { cn } from 'cn';
-import {
-  ChevronUp,
-  Hammer,
-  Play,
-  RefreshCw,
-  RotateCcw,
-  Square,
-  Trash2,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronUp, Hammer, Play, RefreshCw, RotateCcw, Square, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { ActionButton } from '@/components/shared/action-button';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Disclosure } from '@/components/ui/disclosure';
 import { Tooltip } from '@/components/ui/tooltip';
+import type { CategoryDto } from '@/modules/categories/categories.types';
 import { useIsAdmin } from '@/providers/auth-provider';
 import { bulkDeleteListsAction, bulkListAction } from '../lists.actions';
 import type { BulkActionInput } from '../lists.schema';
+import { BulkItem } from './bulk-item';
+import { ChangeCategoryDialog } from './change-category-dialog';
 import { useListSelection } from './list-selection';
 import { SelectedCount, SelectMatching } from './select-matching';
 
 type Kind = BulkActionInput['action'];
 
-interface ItemProps {
-  label: string;
-  hint: string;
-  icon: LucideIcon;
-  action: () => ReturnType<typeof bulkListAction>;
-  confirm?: string;
-  confirmLabel?: string;
-  destructive?: boolean;
-  /** Menu rows are full width with the label always visible; on narrower screens the bar shows icons only. */
-  menu?: boolean;
-}
-
-function Item({ label, hint, icon: Icon, action, confirm, confirmLabel, destructive, menu }: ItemProps) {
-  const button = (
-    <ActionButton
-      size="sm"
-      variant="ghost"
-      aria-label={label}
-      action={action}
-      confirm={confirm}
-      confirmLabel={confirmLabel}
-      confirmDestructive={destructive}
-      className={cn(
-        menu ? 'w-full justify-start' : 'max-xl:w-8 max-xl:px-0',
-        destructive && 'text-destructive hover:bg-destructive-soft',
-      )}
-    >
-      <Icon aria-hidden />
-      <span className={cn(!menu && 'max-xl:sr-only')}>{label}</span>
-    </ActionButton>
-  );
-  return menu ? button : <Tooltip content={hint}>{button}</Tooltip>;
-}
-
-const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />;
+const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border max-md:hidden" />;
 
 /**
  * The floating bar that appears when rows of the lists table are ticked: the same actions a single list offers,
- * for all ticked lists at once, plus delete. Each list is judged on its own, so one it does not apply to is
+ * for all ticked lists at once, plus a change of category and delete. Each list is judged on its own, so one it does not apply to is
  * skipped (and named in the toast) while the others run.
  */
-export function ListBulkBar() {
+export function ListBulkBar({ categories }: { categories: CategoryDto[] }) {
   const { selected, total, filter, allMatching, clear } = useListSelection();
   const isAdmin = useIsAdmin();
   const n = allMatching ? total : selected.length;
@@ -98,7 +56,7 @@ export function ListBulkBar() {
       aria-label="Actions for the selected lists"
       // Centered with auto margins, not a translate: a transformed ancestor would become the containing block of the
       // tooltips (position: fixed) and push their bubbles out of place. From `lg` it centers in the area beside the sidebar.
-      className="fixed inset-x-0 bottom-4 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-0.5 rounded-xl border bg-surface-raised p-1.5 shadow-lg motion-safe:animate-slide-up lg:left-60 lg:max-w-[calc(100vw-17rem)]"
+      className="fixed inset-x-0 bottom-4 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-0.5 rounded-xl border bg-surface-raised p-1.5 shadow-lg motion-safe:animate-slide-up lg:left-60 lg:max-w-[calc(100vw-17rem)]"
     >
       <SelectedCount />
       <Tooltip content="Clear selection (Esc)">
@@ -108,13 +66,13 @@ export function ListBulkBar() {
       </Tooltip>
       <SelectMatching />
       <Divider />
-      <Item
+      <BulkItem
         label="Scrape"
         icon={Play}
         hint={`Queue a scrape job for the selected ${noun}`}
         action={run('scrape')}
       />
-      <Item
+      <BulkItem
         label="Re-scrape"
         icon={RefreshCw}
         hint="Crawl every site of the selected lists again"
@@ -122,12 +80,13 @@ export function ListBulkBar() {
         confirm={`Crawl every site of the ${n} selected ${noun} again? Stored pages are revalidated.`}
         confirmLabel="Re-scrape all"
       />
-      <Item
+      <BulkItem
         label="Rebuild"
         icon={Hammer}
         hint="Rebuild the output rows from the stored results"
         action={run('REBUILD')}
       />
+      <ChangeCategoryDialog target={target} count={n} categories={categories} onDone={clear} />
       <Disclosure
         className="relative"
         summaryLabel="More actions"
@@ -143,14 +102,27 @@ export function ListBulkBar() {
         }
       >
         <div className="absolute right-0 bottom-full mb-2 grid w-56 gap-0.5 rounded-lg border bg-surface-raised p-1 shadow-lg motion-safe:animate-scale-in">
-          <Item menu label="Retry failed" icon={RotateCcw} hint="" action={run('RETRY_FAILED')} />
-          <Item menu label="Retry rate-limited" icon={RotateCcw} hint="" action={run('RETRY_RATE_LIMITED')} />
-          <Item menu label="Continue out-of-time" icon={Play} hint="" action={run('RETRY_BUDGET')} />
-          <Item menu label="Continue capped" icon={Play} hint="" action={run('RETRY_CAPPED')} />
+          <BulkItem menu label="Retry failed" icon={RotateCcw} hint="" action={run('RETRY_FAILED')} />
+          <BulkItem
+            menu
+            label="Retry rate-limited"
+            icon={RotateCcw}
+            hint=""
+            action={run('RETRY_RATE_LIMITED')}
+          />
+          <BulkItem menu label="Continue out-of-time" icon={Play} hint="" action={run('RETRY_BUDGET')} />
+          <BulkItem menu label="Continue capped" icon={Play} hint="" action={run('RETRY_CAPPED')} />
+          <BulkItem
+            menu
+            label="Retry worker-crashed"
+            icon={RotateCcw}
+            hint=""
+            action={run('RETRY_CRASHED')}
+          />
         </div>
       </Disclosure>
       <Divider />
-      <Item
+      <BulkItem
         label="Cancel jobs"
         icon={Square}
         hint="Stop the running or queued job of the selected lists"
@@ -160,7 +132,7 @@ export function ListBulkBar() {
         destructive
       />
       {isAdmin && (
-        <Item
+        <BulkItem
           label="Delete"
           icon={Trash2}
           hint="Delete the selected lists and all their results"

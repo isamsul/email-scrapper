@@ -1,10 +1,28 @@
 import { DEFAULT_COLUMNS } from '../exports.columns';
 import type { ExportParams } from '../exports.schema';
-import { exportFileName } from '../exports.filename';
+import { exportFileName, type ExportFormat } from '../exports.filename';
 import type { ListOptionDto } from '../exports.types';
 
 /** The export options as the URL spells them: what the table shows, what the dialog edits, what the download sends. */
-export const FILTER_KEYS = ['q', 'lists', 'categoryId', 'unique', 'generic', 'include', 'exclude'] as const;
+export const FILTER_KEYS = [
+  'q',
+  'lists',
+  'categoryId',
+  'unique',
+  'generic',
+  'include',
+  'exclude',
+  'exported',
+  'uploadedFrom',
+  'uploadedTo',
+  'tz',
+] as const;
+
+export const EXPORT_STATUS_OPTIONS = [
+  { value: '', label: 'Any export status' },
+  { value: 'no', label: 'Not exported yet' },
+  { value: 'yes', label: 'Already exported' },
+];
 
 export const COLUMN_LABELS = {
   name: 'Name',
@@ -44,6 +62,7 @@ export function previewFileName(
   p: ExportParams,
   lists: ListOptionDto[],
   categories: { id: number; name: string }[],
+  format: ExportFormat,
 ): string {
   const nameOf = <T extends { id: number; name: string }>(rows: T[], csv?: string) =>
     splitCsv(csv).flatMap((id) => rows.find((r) => String(r.id) === id)?.name ?? []);
@@ -55,5 +74,9 @@ export function previewFileName(
     generic: p.generic === '1',
     include: suffixList(p.include),
     exclude: suffixList(p.exclude),
+    exported: p.exported === 'yes' || p.exported === 'no' ? p.exported : undefined,
+    uploadedFrom: p.uploadedFrom,
+    uploadedTo: p.uploadedTo,
+    format,
   });
 }

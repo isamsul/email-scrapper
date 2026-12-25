@@ -114,6 +114,11 @@ export function ListActions({ list }: Props) {
           <Play aria-hidden /> Continue capped
         </ActionButton>
       )}
+      {show('RETRY_CRASHED') && (
+        <ActionButton size="sm" variant="outline" action={queue('RETRY_CRASHED')}>
+          <RotateCcw aria-hidden /> Retry {list.summary?.reasons?.['worker-crashed']} worker-crashed
+        </ActionButton>
+      )}
       {show('REBUILD') && (
         <ActionButton size="sm" variant="outline" action={queue('REBUILD')}>
           <Hammer aria-hidden /> Rebuild output

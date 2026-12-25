@@ -10,6 +10,7 @@ export interface ListSiteRow extends StoredSiteRow {
   inputName: string | null;
   state: SiteState;
   jobId: number | null;
+  crashes: number;
 }
 
 const siteSelect = {
@@ -19,6 +20,7 @@ const siteSelect = {
   inputName: true,
   state: true,
   jobId: true,
+  crashes: true,
   finalUrl: true,
   business: true,
   pages: true,
@@ -49,7 +51,40 @@ export const sitesRepository = {
     const state: SiteState = r.error && !r.emails.length ? 'FAILED' : 'DONE';
     await prisma.listSite.update({
       where: { id: siteId },
-      data: { ...c, emails: c.emails as Prisma.InputJsonValue, state, jobId, scrapedAt: new Date() },
+      data: {
+        ...c,
+        emails: c.emails as Prisma.InputJsonValue,
+        state,
+        jobId,
+        scrapedAt: new Date(),
+        crashes: 0,
+      },
+    });
+  },
+
+  /** A crawl of the site begins. The mark stays when the worker dies, which is how the next attempt knows of it. */
+  async began(siteId: number): Promise<void> {
+    await prisma.listSite.update({
+      where: { id: siteId },
+      data: { crashes: { increment: 1 } },
+      select: { id: true },
+    });
+  },
+
+  /** The crawl was stopped on purpose (pause, cancel, shutdown): it doesn't count against the site. */
+  async stopped(siteId: number): Promise<void> {
+    await prisma.listSite.updateMany({
+      where: { id: siteId, crashes: { gt: 0 } },
+      data: { crashes: { decrement: 1 } },
+    });
+  },
+
+  /** Leaves a site with an earlier result as it is and marks it handled by this job. */
+  async keep(siteId: number, jobId: number): Promise<void> {
+    await prisma.listSite.update({
+      where: { id: siteId },
+      data: { jobId, crashes: 0 },
+      select: { id: true },
     });
   },
 

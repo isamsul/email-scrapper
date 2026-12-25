@@ -78,7 +78,9 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               <X className="size-4" aria-hidden />
             </button>
           </header>
-          {children && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>}
+          {/* `relative`: absolutely placed content (screen-reader text) stays in this scroll area, so the dialog
+              itself never gets a second scrollbar. */}
+          {children && <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>}
           {footer && (
             <footer
               className={cn('flex shrink-0 flex-wrap justify-end gap-2 px-5 py-3', children && 'border-t')}

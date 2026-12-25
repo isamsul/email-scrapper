@@ -1,5 +1,6 @@
 import 'server-only';
 import { auditService } from '@/modules/audit';
+import { categoriesService } from '@/modules/categories';
 import { jobsService } from '@/modules/jobs';
 import type { SessionUser } from '@/modules/users/users.types';
 import { AppError } from '@/server/errors';
@@ -9,12 +10,13 @@ import { listsRepository } from './lists.repository';
 import { planAction } from './lists.rules';
 import type {
   BulkActionInput,
+  BulkTarget,
   EmailListQuery,
   ImportOptions,
   ListListQuery,
   SiteListQuery,
 } from './lists.schema';
-import { MAX_BULK_MATCHING } from './lists.schema';
+import { listFilterSchema, MAX_BULK_MATCHING } from './lists.schema';
 import type {
   BulkResult,
   EmailRowDto,
@@ -36,6 +38,7 @@ const toDto = (l: Row): ListDto => ({
   siteCount: l.siteCount,
   emailCount: l.emailCount,
   status: l.status,
+  uploadedAt: l.uploadedAt.toISOString(),
   createdAt: l.createdAt.toISOString(),
   updatedAt: l.updatedAt.toISOString(),
 });
@@ -100,15 +103,11 @@ export const listsService = {
     });
   },
 
-  /**
-   * One action on several lists, one after the other. A list it does not apply to (nothing to retry, a job is
-   * already active, deleted meanwhile) is skipped with its reason; it never fails the others.
-   */
   /** The ticked ids, or every list matching the filters (refused above MAX_BULK_MATCHING). */
-  async targetIds(target: Pick<BulkActionInput, 'ids' | 'filter'>): Promise<number[]> {
+  async targetIds(target: BulkTarget): Promise<number[]> {
     if (target.ids) return target.ids;
     const ids = await listsRepository.idsMatching(
-      target.filter ?? { q: undefined, categoryId: undefined },
+      target.filter ?? listFilterSchema.parse({}),
       MAX_BULK_MATCHING,
     );
     if (!ids.length) throw AppError.conflict('No list matches the current filters.');
@@ -119,8 +118,12 @@ export const listsService = {
     return ids;
   },
 
+  /**
+   * One action on several lists, one after the other. A list it does not apply to (nothing to retry, a job is
+   * already active, deleted meanwhile) is skipped with its reason; it never fails the others.
+   */
   async bulk(
-    target: Pick<BulkActionInput, 'ids' | 'filter'>,
+    target: BulkTarget,
     action: BulkActionInput['action'],
     actor: SessionUser,
     ip: string,
@@ -159,12 +162,53 @@ export const listsService = {
     return result;
   },
 
-  /** Deletes several lists; one with an active job (or already gone) is skipped with its reason. */
-  async bulkDelete(
-    target: Pick<BulkActionInput, 'ids' | 'filter'>,
+  /**
+   * Moves several lists to a category. One that is already there, or whose name that category already has (list names
+   * are unique in a category), stays where it is and is reported with the reason.
+   */
+  async bulkCategory(
+    target: BulkTarget,
+    categoryId: number,
     actor: SessionUser,
     ip: string,
   ): Promise<BulkResult> {
+    const category = await categoriesService.require(categoryId);
+    const ids = await this.targetIds(target);
+    const lists = new Map((await listsRepository.namesOf(ids)).map((l) => [l.id, l]));
+    const taken = await listsRepository.namesTaken(
+      categoryId,
+      [...lists.values()].map((l) => l.name),
+    );
+    const move: number[] = [];
+    const skipped: BulkResult['skipped'] = [];
+    for (const id of ids) {
+      const list = lists.get(id);
+      const skip = (reason: string) => skipped.push({ id, name: list?.name ?? `List ${id}`, reason });
+      if (!list) skip('deleted meanwhile');
+      else if (list.categoryId === categoryId) skip(`already in ${category.name}`);
+      else if (taken.has(list.name)) skip(`${category.name} already has a list of the same name`);
+      else {
+        taken.add(list.name); // two of the selected lists can share a name
+        move.push(id);
+      }
+    }
+    if (move.length) await listsRepository.setCategory(move, categoryId);
+    await auditService.record({
+      actorId: actor.id,
+      action: 'list.bulk',
+      meta: {
+        action: 'category',
+        category: category.name,
+        ...(target.ids ? { ids } : { matching: ids.length }),
+        done: move.length,
+      },
+      ip,
+    });
+    return { done: move.length, skipped };
+  },
+
+  /** Deletes several lists; one with an active job (or already gone) is skipped with its reason. */
+  async bulkDelete(target: BulkTarget, actor: SessionUser, ip: string): Promise<BulkResult> {
     const ids = await this.targetIds(target);
     const result: BulkResult = { done: 0, skipped: [] };
     for (const id of ids) {

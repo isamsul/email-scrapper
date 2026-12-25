@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { datesInOrder, DATES_IN_ORDER, uploadDateFields } from '@/lib/date-range';
 import { parseSuffixes } from '@/modules/scraper/engine/filter';
 import { listQuerySchema } from '@/server/http/contract';
 import { DEFAULT_COLUMNS, EXPORT_COLUMNS } from './exports.columns';
 
-export const MAX_EXPORT_LISTS = 200;
+export const MAX_EXPORT_LISTS = 1000;
+const MAX_IDS_LENGTH = 8000; // that many ids, comma-separated
 
 /** `'1'`, `'true'` turn it on; `'0'`, `'false'` off; absent means `fallback`. */
 const flag = (fallback: boolean) =>
@@ -16,7 +18,7 @@ const flag = (fallback: boolean) =>
 const ids = (max: number, message: string) =>
   z
     .string()
-    .max(2000)
+    .max(MAX_IDS_LENGTH)
     .optional()
     .transform((s) => [
       ...new Set(
@@ -46,8 +48,7 @@ const suffixes = (name: string) =>
       }
     });
 
-/** Which emails: the table's search and filters, and exactly what an export of that view contains. */
-export const emailFilterSchema = z.object({
+const emailFilterFields = z.object({
   q: z
     .string()
     .trim()
@@ -55,22 +56,33 @@ export const emailFilterSchema = z.object({
     .optional()
     .transform((s) => s || undefined),
   lists: ids(MAX_EXPORT_LISTS, `Choose at most ${MAX_EXPORT_LISTS} lists.`),
-  categoryId: ids(100, 'Choose at most 100 categories.'),
+  categoryId: ids(1000, 'Choose at most 1000 categories.'),
   unique: flag(true), // each address once (the first row of it wins); on unless `unique=0`
   generic: flag(false),
   include: suffixes('include-suffix'),
   exclude: suffixes('exclude-suffix'),
+  /** Whether the address was in an earlier finished download, from any list; absent means either. */
+  exported: z
+    .enum(['yes', 'no', ''])
+    .optional()
+    .transform((v) => v || undefined),
+  ...uploadDateFields, // when the list was uploaded
 });
+
+/** Which emails: the table's search and filters, and exactly what an export of that view contains. */
+export const emailFilterSchema = emailFilterFields.refine(datesInOrder, DATES_IN_ORDER);
 
 export const EMAIL_SORTS = ['default', 'email', 'name', 'list'] as const;
 
 /** The emails table: the filter, a page and a sort (`default` is the export order: category, list, position). */
-export const emailListQuerySchema = emailFilterSchema.extend({
-  page: listQuerySchema.shape.page,
-  limit: listQuerySchema.shape.limit,
-  sort: z.enum(EMAIL_SORTS).catch('default').default('default'),
-  order: z.enum(['asc', 'desc']).default('asc'),
-});
+export const emailListQuerySchema = emailFilterFields
+  .extend({
+    page: listQuerySchema.shape.page,
+    limit: listQuerySchema.shape.limit,
+    sort: z.enum(EMAIL_SORTS).catch('default').default('default'),
+    order: z.enum(['asc', 'desc']).default('asc'),
+  })
+  .refine(datesInOrder, DATES_IN_ORDER);
 
 /** `name,email,list`: the CSV columns, in their fixed order; `email` is always there. */
 const columns = z
@@ -89,17 +101,21 @@ const columns = z
     return EXPORT_COLUMNS.filter((c) => wanted.has(c));
   });
 
-export const exportQuerySchema = emailFilterSchema.extend({ columns });
+export const exportQuerySchema = emailFilterFields.extend({ columns }).refine(datesInOrder, DATES_IN_ORDER);
 
 /** What a view sends to the count action: the URL's own text values. */
 export const exportParamsSchema = z.object({
   q: z.string().max(200).optional(),
-  lists: z.string().max(2000).optional(),
-  categoryId: z.string().max(2000).optional(),
+  lists: z.string().max(MAX_IDS_LENGTH).optional(),
+  categoryId: z.string().max(MAX_IDS_LENGTH).optional(),
   unique: z.string().max(5).optional(),
   generic: z.string().max(5).optional(),
   include: z.string().max(500).optional(),
   exclude: z.string().max(500).optional(),
+  exported: z.string().max(5).optional(),
+  uploadedFrom: z.string().max(10).optional(),
+  uploadedTo: z.string().max(10).optional(),
+  tz: z.string().max(64).optional(),
   columns: z.string().max(200).optional(),
 });
 

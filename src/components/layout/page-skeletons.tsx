@@ -45,7 +45,7 @@ export function ListsSkeleton() {
     <SkeletonPage>
       <HeaderSkeleton actions={['w-28', 'w-36']} />
       <FillCardSkeleton>
-        <FilterBarSkeleton filters={['w-52', 'w-36']} />
+        <FilterBarSkeleton filters={['w-52', 'w-36', 'w-32']} />
         <TableSkeleton
           lead="checkbox"
           columns={[
@@ -54,6 +54,7 @@ export function ListsSkeleton() {
             { track: '0.8fr', bar: 'w-16' },
             { track: '0.8fr', bar: 'w-12' },
             { track: '0.8fr', bar: 'w-12' },
+            { track: '1fr', bar: 'w-20' },
             { track: '1fr', bar: 'w-20' },
             { track: '0.6fr', bar: 'w-8', end: true },
           ]}

@@ -8,6 +8,7 @@ export const jobKindSchema = z.enum([
   'RETRY_RATE_LIMITED',
   'RETRY_BUDGET',
   'RETRY_CAPPED',
+  'RETRY_CRASHED',
   'REBUILD',
 ]);
 export const jobStatusSchema = z.enum(['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED', 'PAUSED']);
@@ -25,6 +26,8 @@ export const updateJobSchema = z.object({ priority: z.coerce.number().int().min(
 export const jobListQuerySchema = listQuerySchema.extend({
   status: jobStatusSchema.optional(),
   listId: z.coerce.number().int().positive().optional(),
+  /** Only lists that still have worker-crashed sites: one job each (the status filter is ignored). */
+  crashed: z.literal('1').optional(),
 });
 
 export const jobIdParamsSchema = z.object({ id: z.coerce.number().int().positive() });

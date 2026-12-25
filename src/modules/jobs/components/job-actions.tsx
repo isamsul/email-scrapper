@@ -10,6 +10,7 @@ import {
   pauseJobAction,
   requeueJobAction,
   resumeJobAction,
+  retryCrashedAction,
   setJobPriorityAction,
 } from '../jobs.actions';
 import type { JobStatusValue } from '../jobs.types';
@@ -18,10 +19,12 @@ interface JobActionsProps {
   id: number;
   status: JobStatusValue;
   priority: number;
+  listId: number;
+  crashedSites: number;
 }
 
 /** Priority arrows for a queued job (higher runs first, -10…10). */
-function PriorityControls({ id, priority }: { id: number; priority: number }) {
+function PriorityControls({ id, priority }: Pick<JobActionsProps, 'id' | 'priority'>) {
   return (
     <span className="inline-flex items-center gap-0.5">
       <Tooltip content="Raise priority">
@@ -101,7 +104,7 @@ function CancelButton({ id, status }: { id: number; status: JobStatusValue }) {
   );
 }
 
-export function JobActions({ id, status, priority }: JobActionsProps) {
+export function JobActions({ id, status, priority, listId, crashedSites }: JobActionsProps) {
   if (status === 'QUEUED' || status === 'RUNNING' || status === 'PAUSED') {
     return (
       <span className="inline-flex items-center gap-2">
@@ -130,6 +133,11 @@ export function JobActions({ id, status, priority }: JobActionsProps) {
   }
   return (
     <span className="inline-flex items-center gap-1">
+      {crashedSites > 0 && (
+        <ActionButton size="sm" variant="outline" action={() => retryCrashedAction(listId)}>
+          Retry crashed
+        </ActionButton>
+      )}
       {(status === 'FAILED' || status === 'CANCELLED') && (
         <Tooltip content="Run again">
           <ActionButton

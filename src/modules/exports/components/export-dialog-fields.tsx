@@ -18,7 +18,8 @@ interface FieldsProps {
   lists: ListOptionDto[];
 }
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+/** A titled group of the dialog. */
+export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <fieldset className="grid gap-3">
     <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
       {title}

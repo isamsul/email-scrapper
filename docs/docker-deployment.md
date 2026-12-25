@@ -392,14 +392,17 @@ Test a restore on a spare machine at least once; an untested backup is not a bac
 cd xb-email-scrapper
 # 1. back up first (section 10)
 git pull                              # or extract the new release over the folder
+docker compose stop worker            # running jobs go back to the queue; also frees memory for the build
 docker compose up -d --build
 docker compose logs migrate           # confirm migrations applied without errors
+docker compose logs --tail=50 worker  # look for "worker started"
 curl -s http://127.0.0.1:3000/api/health
 ```
 
 What happens: the images are rebuilt, `migrate` applies any new database migrations and runs the idempotent seed,
-then `web` and `worker` start from the new images. Running jobs are interrupted when the worker restarts and are
-continued by the new worker. There is a short outage of the web UI (seconds) while `web` is recreated.
+then `web` and `worker` start from the new images. A running job is not lost: the stopping worker puts it back in the
+queue, the new worker takes it up, and sites already stored are not crawled again (only those in progress at the
+stop). A paused job stays paused; a failed one can be run again from the Jobs page and continues where it stopped. There is a short outage of the web UI (seconds) while `web` is recreated.
 
 If you change only `.env` (no code change), apply it with `docker compose up -d`. If you need the seed or
 migrations to run again without a rebuild, use `docker compose run --rm migrate`.
@@ -455,7 +458,9 @@ the worker with a seccomp profile that allows user namespaces.
 | CSV upload fails with `413`                                              | Nginx `client_max_body_size` is missing or below 25 MB.                                                                                                                                                                               |
 | Job progress does not update live                                        | The `/api/v1/events` Nginx block is missing, or proxy buffering is on.                                                                                                                                                                |
 | Jobs stay `Queued`; health shows `"workers":0`                           | The worker is down or restarting: `docker compose ps` and `docker compose logs worker`.                                                                                                                                               |
-| `worker` keeps restarting, `docker inspect` shows `OOMKilled`            | Crawl settings exceed the memory. Lower the concurrency on the Scraper config page or raise `WORKER_MEM_LIMIT`.                                                                                                                       |
+| `worker` keeps restarting, `docker inspect` shows `OOMKilled`            | Crawl settings exceed the memory. Lower the concurrency on the Scraper config page or raise `WORKER_MEM_LIMIT`. `journalctl -k \| grep -i oom` on the server shows what the kernel killed.                                            |
+| Worker log says `memory is high` or `memory is nearly used up`           | The memory guard at work: it slows down or restarts cleanly, and jobs continue. If it happens all the time, lower the concurrency or raise `WORKER_MEM_LIMIT`.                                                                        |
+| A site has the error `worker-crashed`                                    | The worker stopped three times while crawling it, so the job gave it up and finished the list. "Retry worker-crashed" on the list (or for selected lists) tries only these again.                                                     |
 | Chromium crashes with shared-memory errors                               | `WORKER_SHM_SIZE` is too small. Keep it at `256m` or more.                                                                                                                                                                            |
 | `docker compose up --build` is killed or the server freezes              | Out of memory while building. Add temporary swap (e.g. 2 GB), or stop other services during the build, then retry.                                                                                                                    |
 | `502 Bad Gateway` from Nginx                                             | `web` is not running or not healthy. `docker compose ps`, `docker compose logs web`; check `WEB_PORT` matches `proxy_pass`.                                                                                                           |

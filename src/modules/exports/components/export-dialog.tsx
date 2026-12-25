@@ -4,9 +4,11 @@ import { Download, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
+import type { ExportFormat } from '../exports.filename';
 import type { ExportParams } from '../exports.schema';
 import type { ListOptionDto } from '../exports.types';
 import { ColumnFields, RowFields, ScopeFields } from './export-dialog-fields';
+import { FormatFields, HistoryFields } from './export-history-fields';
 import { previewFileName, toQuery } from './export-params';
 import { useExportCount } from './use-export-count';
 import { useTableSync } from './use-table-sync';
@@ -25,14 +27,16 @@ interface ExportDialogProps {
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
- * "Export CSV": a dialog that starts from what the table shows. Every option can be changed; the row count and the
+ * "Export": a dialog that starts from what the table shows. Every option can be changed; the row count and the
  * file name update as you go, and the table behind it follows the filter options (not the columns), so it keeps
- * showing exactly what the file will have. The download itself is a plain GET to the CSV endpoint (the hidden form), so the file
- * streams straight from the database, whatever its size.
+ * showing exactly what the file will have. With several categories it asks for one file each (a ZIP) or a single CSV.
+ * The download itself is a plain GET to the CSV or ZIP endpoint (the hidden form), so the file streams straight from
+ * the database, whatever its size.
  */
 export function ExportDialog({ params: initial, keep, categories, lists }: ExportDialogProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ExportParams>(initial);
+  const [choice, setChoice] = useState<ExportFormat>('zip');
   const { value, pending } = useExportCount(draft, open);
   const { flush } = useTableSync(draft, initial, keep, open);
   const close = () => {
@@ -41,7 +45,9 @@ export function ExportDialog({ params: initial, keep, categories, lists }: Expor
   };
   const change = (patch: ExportParams) => setDraft((d) => ({ ...d, ...patch }));
   const failed = value !== null && 'error' in value;
-  const empty = value !== null && 'rows' in value && value.rows === 0;
+  const counted = value !== null && 'rows' in value ? value : null;
+  const categoryCount = counted?.categories ?? 0;
+  const format = categoryCount > 1 ? choice : 'csv'; // one category is always one plain CSV
 
   return (
     <>
@@ -51,13 +57,13 @@ export function ExportDialog({ params: initial, keep, categories, lists }: Expor
           setOpen(true);
         }}
       >
-        <Download aria-hidden /> Export CSV
+        <Download aria-hidden /> Export
       </Button>
       <Modal
         open={open}
         onClose={close}
         size="lg"
-        title="Export emails as CSV"
+        title="Export emails"
         description="Starts from the filters of the table, and the table follows what you change here. The file has exactly the rows counted below."
         footer={
           <>
@@ -77,28 +83,37 @@ export function ExportDialog({ params: initial, keep, categories, lists }: Expor
                 )}
               </p>
               <p className="truncate font-mono text-xs text-muted-foreground" title="File name">
-                {previewFileName(draft, lists, categories)}
+                {previewFileName(draft, lists, categories, format)}
               </p>
             </div>
             <Button variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button type="submit" form={FORM_ID} disabled={failed || empty}>
-              <Download aria-hidden /> Download CSV
+            <Button type="submit" form={FORM_ID} disabled={pending || !counted?.rows}>
+              <Download aria-hidden /> Download {format === 'zip' ? 'ZIP' : 'CSV'}
             </Button>
           </>
         }
       >
         {/* Only the hidden values are in the form (the controls beside it), so Enter in a field never downloads. */}
-        <form id={FORM_ID} method="get" action="/api/v1/exports/csv" onSubmit={() => setTimeout(close, 200)}>
+        <form
+          id={FORM_ID}
+          method="get"
+          action={`/api/v1/exports/${format}`}
+          onSubmit={() => setTimeout(close, 200)}
+        >
           {Object.entries(toQuery(draft)).map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
         </form>
         <div className="grid gap-6">
           <ScopeFields params={draft} onChange={change} categories={categories} lists={lists} />
+          <HistoryFields params={draft} onChange={change} />
           <RowFields params={draft} onChange={change} />
           <ColumnFields params={draft} onChange={change} />
+          {categoryCount > 1 && (
+            <FormatFields categories={categoryCount} format={choice} onChange={setChoice} />
+          )}
         </div>
       </Modal>
     </>

@@ -16,9 +16,36 @@ const RETRY_FLAGS: Partial<Record<JobKind, RetryFlags>> = {
   RETRY_CAPPED: { failed: false, rateLimited: false, budget: false, capped: true },
 };
 
+/** Crawls of a site that may end with the worker dying before the site is given up. */
+export const MAX_CRASHES = 3;
+
+/**
+ * Orders tasks by how often the worker died while crawling them. Most sites were only running beside the one at
+ * fault, so the first time they just move to the end; twice, they run one at a time (`alone`), which shows whether it is
+ * the site; a third time the job gives the site up instead of the site taking the whole list down. `max` is 1 for
+ * sites that are already known suspects: one more try each, so several of them can't fail the job.
+ */
+export function byCrashes(
+  tasks: SiteTask[],
+  max = MAX_CRASHES,
+): {
+  together: SiteTask[];
+  alone: SiteTask[];
+  giveUp: SiteTask[];
+} {
+  const of = (test: (n: number) => boolean) =>
+    tasks.filter((t) => t.row.crashes < max && test(t.row.crashes));
+  return {
+    together: [...of((n) => n === 0), ...of((n) => n === 1)],
+    alone: of((n) => n > 1),
+    giveUp: tasks.filter((t) => t.row.crashes >= max),
+  };
+}
+
 /**
  * Which sites a job crawls, and how. SCRAPE / NEW_ONLY take every site not stored yet (a re-scrape: every site); a retry asks the engine's
- * planRetries() which stored sites to re-crawl or continue. Sites this job already stored (an earlier attempt
+ * planRetries() which stored sites to re-crawl or continue (RETRY_CRASHED: only
+ * the sites given up as worker-crashed). Sites this job already stored (an earlier attempt
  * that died) are skipped, so a re-claimed job resumes where it stopped. REBUILD crawls nothing.
  */
 export function planJob(
@@ -35,6 +62,8 @@ export function planJob(
   if (kind === 'SCRAPE' && rescrape) return fresh.map((row) => ({ row }));
   if (kind === 'SCRAPE' || kind === 'NEW_ONLY')
     return fresh.filter((r) => r.state === 'PENDING').map((row) => ({ row }));
+  if (kind === 'RETRY_CRASHED')
+    return fresh.filter((r) => r.error === 'worker-crashed').map((row) => ({ row }));
   const flags = RETRY_FLAGS[kind];
   if (!flags) return [];
   const stored = fresh.filter((r) => r.state !== 'PENDING');

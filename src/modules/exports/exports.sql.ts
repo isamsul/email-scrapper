@@ -22,10 +22,10 @@ const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 /**
  * The search and the domain-ending rules as SQL, equal to the scraper's `keepEmail`: an email stays when no
  * exclude ending matches, and (without include endings and generic) always, otherwise when an include ending
- * matches or, with generic, its ending is not a country's.
+ * matches or, with generic, its ending is not a country's. `exported` asks whether the address was ever in a download.
  */
 export function filterConditions(
-  f: Pick<ExportFilter, 'q' | 'include' | 'exclude' | 'generic'>,
+  f: Pick<ExportFilter, 'q' | 'include' | 'exclude' | 'generic' | 'exported'>,
 ): Prisma.Sql[] {
   const out: Prisma.Sql[] = [];
   if (f.q) {
@@ -35,6 +35,10 @@ export function filterConditions(
   if (f.exclude.length) out.push(Prisma.sql`NOT (${Prisma.join(f.exclude.map(endsWith), ' OR ')})`);
   const keep = [...f.include.map(endsWith), ...(f.generic ? [GENERIC] : [])];
   if (keep.length) out.push(Prisma.sql`(${Prisma.join(keep, ' OR ')})`);
+  if (f.exported) {
+    const known = Prisma.sql`EXISTS (SELECT 1 FROM exported_emails x WHERE x.email = e.email)`;
+    out.push(f.exported === 'yes' ? known : Prisma.sql`NOT ${known}`);
+  }
   return out;
 }
 

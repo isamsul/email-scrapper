@@ -9,7 +9,7 @@ import { logger } from '@/server/logger';
 
 process.env.SERVICE_NAME ??= 'worker';
 const workerId = process.env.WORKER_ID || `${os.hostname()}-${process.pid}`;
-const worker = new ScrapeWorker(workerId);
+const worker = new ScrapeWorker(workerId, () => shutdown(0));
 
 /** undici can throw this from a socket 'end' handler when a server closes mid-response; only that page fails. */
 const isUndiciParserAssertion = (err: unknown): boolean => {
@@ -30,23 +30,32 @@ process.on('unhandledRejection', (reason) => {
   process.exit(1);
 });
 
-let stopping = false;
+let stopping = false; // a clean stop is under way (a signal, or the memory guard)
+let signalled = false;
+
+/** Clean stop: running jobs go back to the queue. Docker and pm2 start the process again (whatever the exit code). */
+function shutdown(forcedCode: number): void {
+  stopping = true;
+  const force = setTimeout(() => process.exit(forcedCode), 55_000);
+  worker
+    .stop()
+    .catch((err: unknown) => logger.error({ err }, 'clean shutdown failed'))
+    .finally(() => {
+      clearTimeout(force);
+      process.exit(0);
+    });
+}
+
 for (const [signal, code] of [
   ['SIGINT', 130],
   ['SIGTERM', 143],
 ] as const) {
   process.on(signal, () => {
-    if (stopping) process.exit(code);
-    stopping = true;
+    if (signalled) process.exit(code); // the second signal does not wait
+    signalled = true;
+    if (stopping) return;
     logger.warn({ signal }, 'stopping: running jobs go back to the queue and resume later');
-    const force = setTimeout(() => process.exit(code), 55_000);
-    worker
-      .stop()
-      .catch((err: unknown) => logger.error({ err }, 'clean shutdown failed'))
-      .finally(() => {
-        clearTimeout(force);
-        process.exit(0);
-      });
+    shutdown(code);
   });
 }
 

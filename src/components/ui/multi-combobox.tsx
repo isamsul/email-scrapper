@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { anchorBelow, useCloseOnViewportChange } from '@/hooks/use-anchored-position';
-import { ComboboxPopup } from './combobox-popup';
+import { ComboboxPopup, SELECT_ALL } from './combobox-popup';
 import { inputClass } from './input';
 import type { SelectOption } from './select';
 
@@ -36,8 +36,8 @@ interface MultiComboboxProps {
 
 /**
  * A multi-select with a search field. Opening it focuses the search field; clicking an option or pressing Enter
- * toggles it and keeps the list open, Esc closes. The trigger names the choice: the placeholder, the one chosen
- * label, or "3 categories".
+ * toggles it and keeps the list open, Esc closes. The first row selects or deselects every option shown, so with a
+ * search only the matches. The trigger names the choice: the placeholder, the one chosen label, or "3 categories".
  */
 export function MultiCombobox({
   id,
@@ -66,6 +66,9 @@ export function MultiCombobox({
   const needle = query.trim().toLowerCase();
   const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
   const chosen = new Set(values);
+  const pickable = shown.filter((o) => !o.disabled).map((o) => o.value);
+  const first = pickable.length > 1 ? SELECT_ALL : 0; // the first row the arrow keys reach
+  const pickedShown = pickable.filter((v) => chosen.has(v)).length;
   const summary =
     values.length === 0
       ? placeholder
@@ -97,7 +100,18 @@ export function MultiCombobox({
     return () => document.removeEventListener('pointerdown', onDown);
   }, [open, close]);
 
+  const toggleAll = () => {
+    const picked = new Set(pickable);
+    onValuesChange(
+      pickedShown === pickable.length
+        ? values.filter((v) => !picked.has(v))
+        : [...values, ...pickable.filter((v) => !chosen.has(v))],
+    );
+    searchRef.current?.focus({ preventScroll: true });
+  };
+
   const toggle = (i: number) => {
+    if (i === SELECT_ALL) return toggleAll();
     const o = shown[i];
     if (!o || o.disabled) return;
     onValuesChange(chosen.has(o.value) ? values.filter((v) => v !== o.value) : [...values, o.value]);
@@ -107,8 +121,9 @@ export function MultiCombobox({
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
+      const rows = shown.length - first;
       if (shown.length)
-        setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
+        setActive((a) => ((a - first + (e.key === 'ArrowDown' ? 1 : -1) + rows) % rows) + first);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       toggle(active);
@@ -163,6 +178,11 @@ export function MultiCombobox({
           options={shown}
           isSelected={(v) => chosen.has(v)}
           multiple
+          selectAll={
+            first === SELECT_ALL
+              ? { count: pickable.length, picked: pickedShown, matching: !!needle }
+              : undefined
+          }
           selectedCount={values.length}
           onClear={() => onValuesChange([])}
           active={active}

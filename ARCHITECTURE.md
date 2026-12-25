@@ -131,21 +131,22 @@ scripts/                       build-worker.mjs, import-sqlite.ts
   (with the fields), `P2025`/`P2001` → 404, `P2003`/`P2014` → 409, `P2000`/`P2006`/`P2007`/`P2011`/`P2012` → 400,
   `P1001`/`P1002`/`P1017`/`P2024`/initialization → 503.
 
-| Method    | Path                                                                                                                                                                                                     | Access        |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| GET/POST  | `/users`                                                                                                                                                                                                 | admin         |
-| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                                 | admin         |
-| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                                              | self or admin |
-| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                                   | user          |
-| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                                         | user          |
-| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                                       | user          |
-| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                                   | user          |
-| DELETE    | `/lists/:id`                                                                                                                                                                                             | admin         |
-| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts`                | user          |
-| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                                   | user          |
-| GET       | `/exports/emails` (the table, paginated) · `/exports/count` · `/exports/lists` · `/exports/csv` (same filter: `q`, `lists`, `categoryId`, `unique`, `include`, `exclude`, `generic`; CSV also `columns`) | user          |
-| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                                | user          |
-| GET       | `/api/health`                                                                                                                                                                                            | public        |
+| Method    | Path                                                                                                                                                                                                                                                                                                         | Access        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| GET/POST  | `/users`                                                                                                                                                                                                                                                                                                     | admin         |
+| GET/PATCH | `/users/:id` · PUT `/users/:id/password`                                                                                                                                                                                                                                                                     | admin         |
+| DELETE    | `/users/:id/sessions` (sign out everywhere)                                                                                                                                                                                                                                                                  | self or admin |
+| GET       | `/users/me` · PUT `/users/me/password`                                                                                                                                                                                                                                                                       | user          |
+| GET/POST  | `/categories` · DELETE `/categories/:id` (admin)                                                                                                                                                                                                                                                             | user          |
+| GET       | `/lists` · `/lists/:id` · `/lists/:id/sites` · `/lists/:id/emails`                                                                                                                                                                                                                                           | user          |
+| POST      | `/lists/import` (multipart: `files[]`, categoryId/newCategory, start, runAt, priority)                                                                                                                                                                                                                       | user          |
+| POST      | `/lists/bulk` · `/lists/bulk-category` (`ids` or the table's `filter`) · `/lists/bulk-delete` (admin)                                                                                                                                                                                                        | user          |
+| DELETE    | `/lists/:id`                                                                                                                                                                                                                                                                                                 | admin         |
+| GET/POST  | `/jobs` · GET/PATCH `/jobs/:id` · POST `/jobs/:id/cancel` · POST `/jobs/:id/pause` · POST `/jobs/:id/resume` · POST `/jobs/:id/requeue` · DELETE `/jobs/:id` (admin) · GET `/jobs/counts` · `?crashed=1`: one job per list that has `worker-crashed` sites                                                   | user          |
+| GET/PUT   | `/config` (PUT: admin)                                                                                                                                                                                                                                                                                       | user          |
+| GET       | `/exports/emails` (the table, paginated) · `/exports/count` · `/exports/lists` · `/exports/csv` · `/exports/zip` (a CSV per category). Same filter: `q`, `lists`, `categoryId`, `unique`, `include`, `exclude`, `generic`, `exported` (yes/no), `uploadedFrom`, `uploadedTo`, `tz`; downloads also `columns` | user          |
+| GET       | `/events` (Server-Sent Events) · `/stats`                                                                                                                                                                                                                                                                    | user          |
+| GET       | `/api/health`                                                                                                                                                                                                                                                                                                | public        |
 
 ## 6. Database
 
@@ -153,17 +154,22 @@ PostgreSQL through Prisma 7 (`prisma/schema.prisma`). Every schema change is a r
 `prisma/migrations` (`npm run db:migrate -- --name <change>` in development, `prisma migrate deploy` on start in Docker).
 Partial, BRIN and check constraints are hand-written at the end of the migration SQL.
 
-| Table            | Holds                                                                                                                                            | Key / indexes                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | accounts (argon2id hash, role, active, session_version)                                                                                          | email unique                                                                                                                |
-| `categories`     | list groups                                                                                                                                      | name, slug unique                                                                                                           |
-| `lists`          | one uploaded list: counters, status, last summary (JSONB)                                                                                        | (category_id, name) unique; status; created_at                                                                              |
-| `list_sites`     | **one row per input site and its result**: the engine's `SiteResult` as columns, emails as compact JSONB tuples, saved crawl state as zstd bytes | (list_id, site_key) unique; (list_id, state); (list_id, position); partial (list_id, error)                                 |
-| `list_emails`    | the materialized output rows of a list (what the CSV holds)                                                                                      | PK (list_id, position)                                                                                                      |
-| `scrape_jobs`    | the queue and the job history                                                                                                                    | partial (priority desc, run_at, created_at) WHERE QUEUED; **unique (list_id) WHERE QUEUED/RUNNING**; (status, heartbeat_at) |
-| `pages`          | the page cache shared by every list                                                                                                              | PK 16-byte key; BRIN (fetched_at)                                                                                           |
-| `scraper_config` | the global settings, one row (check id = 1), optimistic `version`                                                                                | —                                                                                                                           |
-| `audit_logs`     | who did what                                                                                                                                     | BRIN (created_at); actor_id                                                                                                 |
+All times are UTC `timestamptz`, and every Prisma session sets `timezone=UTC` (the driver adapter reads timestamps as
+UTC whatever offset the server writes). A date filter gets calendar days plus the browser's time zone (`tz`), and
+`lib/date-range.ts` turns them into UTC instants, daylight saving included.
+
+| Table             | Holds                                                                                                                                            | Key / indexes                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `users`           | accounts (argon2id hash, role, active, session_version)                                                                                          | email unique                                                                                                                |
+| `categories`      | list groups                                                                                                                                      | name, slug unique                                                                                                           |
+| `lists`           | one uploaded list: counters, status, last summary (JSONB), `uploaded_at` (when a file last added sites)                                          | (category_id, name) unique; status; created_at; uploaded_at                                                                 |
+| `list_sites`      | **one row per input site and its result**: the engine's `SiteResult` as columns, emails as compact JSONB tuples, saved crawl state as zstd bytes | (list_id, site_key) unique; (list_id, state); (list_id, position); partial (list_id, error)                                 |
+| `list_emails`     | the materialized output rows of a list (what the CSV holds)                                                                                      | PK (list_id, position)                                                                                                      |
+| `scrape_jobs`     | the queue and the job history                                                                                                                    | partial (priority desc, run_at, created_at) WHERE QUEUED; **unique (list_id) WHERE QUEUED/RUNNING**; (status, heartbeat_at) |
+| `pages`           | the page cache shared by every list                                                                                                              | PK 16-byte key; BRIN (fetched_at)                                                                                           |
+| `scraper_config`  | the global settings, one row (check id = 1), optimistic `version`                                                                                | —                                                                                                                           |
+| `exported_emails` | every address that was in a finished download, with the first and last time (by address, not by list)                                            | PK email                                                                                                                    |
+| `audit_logs`      | who did what                                                                                                                                     | BRIN (created_at); actor_id                                                                                                 |
 
 ### What changed from the CLI's SQLite design, and why
 
@@ -200,17 +206,30 @@ hundred lines, with no extra service (Redis) in a 2 GB budget.
   CLI); sites of a list run in parallel (`concurrency`).
 - **Heartbeat** every 15 s; every update is guarded by `locked_by`, so a worker that lost its job can't write it.
 - **Reaper** every 60 s: RUNNING jobs silent for 2 min go back to QUEUED (or FAILED after `max_attempts`).
-- **Failure**: retried with backoff (1, 4, 16 min) up to 3 attempts.
+- **Attempts** (5) count stops in a row that got nothing done: a finished site sets the count back, so a list of any
+  length survives any number of restarts. From the third attempt the job crawls one site at a time.
+- **Failure** (an error thrown by the job): retried with backoff (1, 4, 16, 64 min).
+- **A site that keeps killing the worker**: `list_sites.crashes` goes up when a site starts and is cleared when it is
+  stored (a pause, cancel or normal shutdown takes it back). After two it runs alone, at the end; after three the job
+  stores it with the error `worker-crashed` (an earlier good result is kept) and finishes the list. "Retry
+  worker-crashed" (list page and bulk bar) crawls only those again, one at a time and one try each (a site that kills the worker
+  again is given up at once, so several of them can't fail the job); "Retry failed" includes them too.
+- **Memory** (`memory-guard.ts`, checked every 2 s): at 75% of the container's limit (without page cache), or with
+  little host memory left, no new site starts until running ones end and Chromium is replaced; at 88% twice in a
+  row the worker restarts itself cleanly before the kernel would SIGKILL it. A spike faster than the checks can still
+  be killed; the attempts and crash marks above cover that. Chromium is also replaced after 40 sites (when idle) or
+  120, and the sitemap cache keeps the last 200 origins.
 - **Resume**: each finished site is stored at once (`list_sites.job_id` = the job), so a re-claimed job skips the
   sites it already did. A site cut off by cancel/shutdown is not stored (it would look finished).
 - **Settings snapshot**: a job copies the global settings into `scrape_jobs.options` when it first starts; later
   attempts and config changes don't alter a running job.
 - **Graceful shutdown** (SIGTERM): stop claiming, abort running sites, flush the page cache, release the job to
-  the queue without counting the attempt, close Chromium (Docker `stop_grace_period: 60s`).
+  its place in the queue without counting the attempt, close Chromium (Docker `stop_grace_period: 60s`).
 - **Maintenance** (every 6 h, under a transaction advisory lock): delete cached pages older than `pageTtlDays`
   in 20k-row batches; delete audit rows older than 180 days.
 - **Job kinds**: SCRAPE (sites not stored; with `fresh` every site, revalidating stored pages), NEW_ONLY,
-  RETRY_FAILED, RETRY_RATE_LIMITED, RETRY_BUDGET, RETRY_CAPPED (the engine's `planRetries()`), REBUILD (no
+  RETRY_FAILED, RETRY_RATE_LIMITED, RETRY_BUDGET, RETRY_CAPPED (the engine's `planRetries()`), RETRY_CRASHED
+  (only the `worker-crashed` sites, one at a time), REBUILD (no
   network: output rebuilt with the current naming rules).
 - **Pipeline** (`process-job.ts` → `build-output.ts`): plan → `runSite()` per site (hard timeout = budget + 4 min)
   → store → `recheckSite()` + optional MX check → `assignRows()` → replace `list_emails` + summary in one
@@ -235,8 +254,9 @@ priority queue by level, the page cache revalidated with `If-None-Match`/`If-Mod
 - Table changes (search, filters, sort, page, page size, tabs) are client navigations to the same page with new
   search params. They report their pending state (`useLinkStatus` via `LinkPending`, or a transition via
   `usePendingSignal`) to `NavigationProgressProvider`, and `TopProgressBar` shows it on the top bar.
-- Downloads: the Export CSV dialog on `/dashboard/emails` is a GET form to `/api/v1/exports/csv`; the browser saves the
-  streamed file. The dialog's row count comes from a Server Action (`countExportAction`) that calls `/exports/count`; its
+- Downloads: the Export dialog on `/dashboard/emails` is a GET form to `/api/v1/exports/csv` or, for one file per
+  category, `/exports/zip`; the browser saves the streamed file. Its addresses are written to `exported_emails` once
+  the whole response was produced, so a cancelled or failed download records nothing. The dialog's row count comes from a Server Action (`countExportAction`) that calls `/exports/count`; its
   filter options also replace the table's URL (`useTableSync`), so the table follows the dialog.
 
 ## 9. Security
@@ -303,8 +323,9 @@ that safe); run several web containers behind a load balancer once the rate limi
 - **ADR-004 JWT sessions with a periodic database re-check.** Credentials provider needs JWT; the 5-minute
   re-check gives revocation (deactivate, password reset, sign out everywhere) without a session table lookup
   per request.
-- **ADR-005 Streaming CSV export on request.** Keyset batches of 2,000 rows keep memory flat; `unique` keeps a
-  Set of seen emails (~80 MB per million). Background export jobs to object storage are the next step if a single
+- **ADR-005 Streaming export on request.** Keyset batches of 2,000 rows, one CSV or a ZIP (`fflate`, compressed as it
+  streams) with a CSV per category; lists are always merged. A Set of the addresses in the download serves `unique`
+  and the export record (~80 MB per million). Background export jobs to object storage are the next step if a single
   export grows past several million rows.
 - **ADR-005b Emails page filters run in SQL.** The emails table, the count and the CSV share one filter schema
   (`exports.schema.ts`). `exports.sql.ts` turns the search and the domain-ending rules into SQL that equals the

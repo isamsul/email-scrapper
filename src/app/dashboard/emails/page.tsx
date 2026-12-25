@@ -22,11 +22,22 @@ import { emailFilterSchema } from '@/modules/exports/exports.schema';
 export const metadata: Metadata = { title: 'Emails' };
 
 const PATH = '/dashboard/emails';
-const FILTERS = ['q', 'categoryId', 'lists', 'include', 'exclude', 'generic'] as const;
+const FILTERS = [
+  'q',
+  'categoryId',
+  'lists',
+  'include',
+  'exclude',
+  'generic',
+  'exported',
+  'uploadedFrom',
+  'uploadedTo',
+] as const;
 
 const ERRORS: Record<string, string> = {
   empty: 'No lists match those options, so there is nothing to export.',
-  invalid: 'The domain endings are not valid. Use comma-separated endings such as .au, .nz.',
+  invalid:
+    'A filter is not valid. Domain endings are comma-separated, such as .au, .nz; the end date must not be before the start date.',
   failed: 'The export could not be created. Try again.',
 };
 
@@ -91,7 +102,11 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
           placeholder="Search by email, name or website"
           hidden={{ sort: params.sort, order: params.order }}
           filtered={filtered}
-          clearHref={href({ ...Object.fromEntries(FILTERS.map((k) => [k, undefined])), page: undefined })}
+          clearHref={href({
+            ...Object.fromEntries(FILTERS.map((k) => [k, undefined])),
+            tz: undefined,
+            page: undefined,
+          })}
         >
           <EmailsFilters params={params} categories={categories} lists={lists} />
         </FilterBar>

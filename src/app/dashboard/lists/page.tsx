@@ -6,6 +6,7 @@ import { FILL_CARD, FillPage } from '@/components/layout/fill-page';
 import { PageHeader } from '@/components/layout/page-header';
 import { FilterBar } from '@/components/shared/filter-bar';
 import { LiveRefresh } from '@/components/shared/live-refresh';
+import { UploadDateFilter } from '@/components/shared/upload-date-filter';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -26,6 +27,7 @@ export const metadata: Metadata = { title: 'Lists' };
 
 const STATUSES = ['IDLE', 'QUEUED', 'RUNNING', 'DONE', 'FAILED'] as const;
 const PATH = '/dashboard/lists';
+const FILTERS = ['q', 'categoryId', 'status', 'uploadedFrom', 'uploadedTo'] as const;
 
 export default async function ListsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = flatParams(await searchParams);
@@ -45,7 +47,11 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
     q: params.q?.trim() || undefined,
     categoryId: categoryIds.length ? categoryIds : undefined,
     status: listStatusSchema.safeParse(params.status).data,
+    uploadedFrom: params.uploadedFrom,
+    uploadedTo: params.uploadedTo,
+    tz: params.tz,
   };
+  const filtered = FILTERS.some((k) => params[k]);
   return (
     <AuthBoundary>
       <FillPage>
@@ -71,8 +77,12 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
               q={params.q}
               placeholder="Search lists by name or file"
               hidden={{ sort: params.sort, order: params.order }}
-              filtered={!!(params.q || params.categoryId || params.status)}
-              clearHref={href({ q: undefined, categoryId: undefined, status: undefined, page: undefined })}
+              filtered={filtered}
+              clearHref={href({
+                ...Object.fromEntries(FILTERS.map((k) => [k, undefined])),
+                tz: undefined,
+                page: undefined,
+              })}
             >
               <div className="w-52">
                 <label htmlFor="categoryId" className="sr-only">
@@ -104,6 +114,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                   ]}
                 />
               </div>
+              <UploadDateFilter from={params.uploadedFrom} to={params.uploadedTo} />
             </FilterBar>
             {lists.length ? (
               <ListsTable
@@ -118,7 +129,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                 icon={ListChecks}
                 title="No lists found"
                 description={
-                  params.q || params.categoryId || params.status
+                  filtered
                     ? 'Try other filters or another search.'
                     : 'Upload your first CSV list to get started.'
                 }
@@ -137,7 +148,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
               </div>
             )}
           </Card>
-          <ListBulkBar />
+          <ListBulkBar categories={categories} />
         </ListSelectionProvider>
       </FillPage>
     </AuthBoundary>

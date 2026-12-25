@@ -38,25 +38,26 @@ hosted). Sizes: 12 (meta), 14 (body, controls), 16 (lead), 20–24 (page titles)
 
 ## Components (`src/components/ui`)
 
-| Component                                            | Notes                                                                                                                                            |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Button (`buttonVariants`)                            | primary, secondary, outline, ghost, destructive, link × sm/md/lg/icon; `loading` shows a spinner and disables                                    |
-| Input, Textarea                                      | shared `inputClass`; `aria-invalid` turns the border red                                                                                         |
-| Label, FormField (`describedBy`)                     | label, required mark, hint, error (`role="alert"`) wired with `aria-describedby`                                                                 |
-| Badge                                                | neutral, primary, success, warning, danger, outline                                                                                              |
-| Card (+ Header, Title, Description, Content, Footer) | `section` with a header                                                                                                                          |
-| Modal, ConfirmDialog                                 | native `<dialog>`: focus trap, Esc, inert page, focus return; backdrop click closes; page scroll locked; ConfirmDialog replaces `window.confirm` |
-| Disclosure                                           | `<details>` menu (user menu, mobile drawer): closes on outside click, Esc and after a link or button is used                                     |
-| Avatar                                               | `next/image` or initials; fixed size                                                                                                             |
-| Switch                                               | `role="switch"`, Space/Enter                                                                                                                     |
-| Checkbox, RadioGroup                                 | native inputs, styled; radio cards with `has-checked`                                                                                            |
-| RangeSlider                                          | native range with a filled track                                                                                                                 |
-| Table (THead, TBody, Tr, Th, Td, SortHeader)         | semantic table in its own scroll region (both axes, pinned header, `max-h` fits the viewport), `aria-sort`, sort by link                         |
-| NativeSelect, Select                                 | the platform select; and a custom combobox/listbox (arrows, Home/End, type-ahead, Esc)                                                           |
-| Pagination                                           | links with `aria-current="page"`, gaps, prev/next                                                                                                |
-| Tooltip                                              | hover and keyboard focus, `role="tooltip"`, `position: fixed` so scrolling ancestors never clip it                                               |
-| Progress                                             | `role="progressbar"` with value text                                                                                                             |
-| Alert, EmptyState, Skeleton, FileDrop                | inline messages, empty views, loading placeholders, drag-and-drop file input                                                                     |
+| Component                                            | Notes                                                                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button (`buttonVariants`)                            | primary, secondary, outline, ghost, destructive, link × sm/md/lg/icon; `loading` shows a spinner and disables                                                       |
+| Input, Textarea                                      | shared `inputClass`; `aria-invalid` turns the border red                                                                                                            |
+| Label, FormField (`describedBy`)                     | label, required mark, hint, error (`role="alert"`) wired with `aria-describedby`                                                                                    |
+| Badge                                                | neutral, primary, success, warning, danger, outline                                                                                                                 |
+| Card (+ Header, Title, Description, Content, Footer) | `section` with a header                                                                                                                                             |
+| Modal, ConfirmDialog                                 | native `<dialog>`: focus trap, Esc, inert page, focus return; backdrop click closes; page scroll locked; ConfirmDialog replaces `window.confirm`                    |
+| Disclosure                                           | `<details>` menu (user menu, mobile drawer): closes on outside click, Esc and after a link or button is used                                                        |
+| Avatar                                               | `next/image` or initials; fixed size                                                                                                                                |
+| Switch                                               | `role="switch"`, Space/Enter                                                                                                                                        |
+| Checkbox, RadioGroup                                 | native inputs, styled; radio cards with `has-checked`                                                                                                               |
+| RangeSlider                                          | native range with a filled track                                                                                                                                    |
+| Table (THead, TBody, Tr, Th, Td, SortHeader)         | semantic table in its own scroll region (both axes, pinned header, `max-h` fits the viewport), `aria-sort`, sort by link                                            |
+| NativeSelect, Select                                 | the platform select; and a custom combobox/listbox (arrows, Home/End, type-ahead, Esc)                                                                              |
+| Combobox, MultiCombobox (`FormMultiSelect`)          | searchable select. A multi-select's first row is "Select all (N)" / "Deselect all"; with a search it covers only the matches, and Enter still picks the first match |
+| Pagination                                           | links with `aria-current="page"`, gaps, prev/next                                                                                                                   |
+| Tooltip                                              | hover and keyboard focus, `role="tooltip"`, `position: fixed` so scrolling ancestors never clip it                                                                  |
+| Progress                                             | `role="progressbar"` with value text                                                                                                                                |
+| Alert, EmptyState, Skeleton, FileDrop                | inline messages, empty views, loading placeholders, drag-and-drop file input                                                                                        |
 
 Every interactive element has: hover (fill or color change), `focus-visible` (2 px `ring` outline, offset 2),
 active (`scale-[0.98]` on buttons), disabled (`opacity-50`, no pointer events) and, for fields, invalid styles.
@@ -82,11 +83,19 @@ or `usePendingSignal(pending)` with the `useTransition` that wraps its `router.r
 
 ## Emails page pattern
 
-A filter bar (search, multi-selects, a switch, a popover for domain endings), removable chips under it for the
-popover's filters, the table, then pagination. All state is in the URL. The header's primary action opens a Modal
+A filter bar (search, multi-selects, the upload date popover, the export status, a switch, a popover for domain
+endings), removable chips under it for the domain endings, the table, then pagination. All state is in the URL. The header's primary action opens a Modal
 that starts from the table's filters and shows a live summary (row count, file name) in its footer; its filter options
 (not the columns) also drive the table behind it after a short pause, so the table always shows what the file will
-have. The download is a plain GET form, so it works for any size.
+have. With rows from several categories the dialog asks for one file per category (ZIP, the default) or a single file.
+The download is a plain GET form, so it works for any size.
+
+## Dates and bulk actions
+
+- A date filter is `UploadDateFilter` (from, optional until, both days included). Days are the user's own: the browser's
+  time zone travels with them as `tz`. Table dates use `LocalDate`, which shows the reader's day.
+- A date popover keeps itself inside the window, wherever the filter bar wraps its button.
+- The floating bulk bar shows icons only below `xl` and wraps onto a second row on a phone.
 
 ## Writing
 

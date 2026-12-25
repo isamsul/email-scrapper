@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { countExportAction } from '../exports.actions';
 import type { ExportParams } from '../exports.schema';
+import type { ExportCountDto } from '../exports.types';
 
 const DELAY_MS = 400;
 
-export type CountState = { rows: number; lists: number } | { error: string } | null;
+export type CountState = ExportCountDto | { error: string } | null;
 
 /**
  * How many rows an export with these options has. It asks the server a moment after the last change; `pending`

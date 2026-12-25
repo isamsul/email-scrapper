@@ -21,6 +21,8 @@ export interface JobDto {
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
+  /** Worker-crashed sites the list has now; set on one job per list (the active one, else the newest). */
+  crashedSites: number;
 }
 
 export const JOB_KIND_LABEL: Record<JobKindValue, string> = {
@@ -30,5 +32,6 @@ export const JOB_KIND_LABEL: Record<JobKindValue, string> = {
   RETRY_RATE_LIMITED: 'Retry rate-limited',
   RETRY_BUDGET: 'Continue out-of-time',
   RETRY_CAPPED: 'Continue capped',
+  RETRY_CRASHED: 'Retry worker-crashed',
   REBUILD: 'Rebuild output',
 };

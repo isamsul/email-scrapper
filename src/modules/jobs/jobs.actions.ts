@@ -6,7 +6,7 @@ import { api } from '@/server/api-client';
 import type { ActionResult } from '@/server/actions/result';
 import { actionUser } from '@/server/actions/guard';
 import { runAction } from '@/server/actions/run-action';
-import { jobIdParamsSchema } from './jobs.schema';
+import { enqueueJobSchema, jobIdParamsSchema } from './jobs.schema';
 import type { JobDto } from './jobs.types';
 
 export async function cancelJobAction(id: number): Promise<ActionResult<JobDto>> {
@@ -42,6 +42,16 @@ export async function requeueJobAction(id: number): Promise<ActionResult<JobDto>
     const { data } = await api<JobDto>(`/jobs/${jobId}/requeue`, { method: 'POST' });
     refresh();
     return { data, message: 'Job queued again.' };
+  });
+}
+
+/** Queues a job that crawls only the list's worker-crashed sites. */
+export async function retryCrashedAction(listId: number): Promise<ActionResult<JobDto>> {
+  return runAction(enqueueJobSchema, { listId, kind: 'RETRY_CRASHED' }, async (body) => {
+    await actionUser();
+    const { data } = await api<JobDto>('/jobs', { method: 'POST', body });
+    refresh();
+    return { data, message: 'Job queued.' };
   });
 }
 

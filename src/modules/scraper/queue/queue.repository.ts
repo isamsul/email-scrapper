@@ -59,12 +59,18 @@ export const queueRepository = {
     return n > 0;
   },
 
+  /**
+   * Records how far a job is. A finished site also starts the attempt count over: attempts only count stops that got
+   * nothing done, so a list of thousands of sites survives any number of worker restarts.
+   */
   async progress(
     jobId: number,
     workerId: string,
     p: { sitesTotal: number; sitesDone: number; emailsFound: number },
+    siteFinished = false,
   ): Promise<void> {
     await prisma.$executeRaw`UPDATE scrape_jobs SET sites_total = ${p.sitesTotal}, sites_done = ${p.sitesDone}, emails_found = ${p.emailsFound},
+      attempts = CASE WHEN ${siteFinished} THEN LEAST(attempts, 1) ELSE attempts END,
       heartbeat_at = now() WHERE id = ${jobId} AND locked_by = ${workerId} AND status = 'RUNNING'`;
   },
 
@@ -75,7 +81,7 @@ export const queueRepository = {
     return n > 0;
   },
 
-  /** A failed attempt: queued again with exponential backoff (1, 4, 16 min) until maxAttempts, then FAILED. */
+  /** A failed attempt: queued again with exponential backoff (1, 4, 16, 64 min) until maxAttempts, then FAILED. */
   async fail(jobId: number, workerId: string, error: string): Promise<JobStatus | null> {
     const rows = await prisma.$queryRaw<{ status: JobStatus }[]>`
       UPDATE scrape_jobs SET locked_by = NULL, error = ${error.slice(0, 2000)},
@@ -86,19 +92,21 @@ export const queueRepository = {
     return rows[0]?.status ?? null;
   },
 
-  /** Graceful shutdown: back to the queue, and the interrupted attempt doesn't count. */
+  /** Graceful shutdown: back to its place in the queue (run_at is kept), and the interrupted attempt doesn't count. */
   async release(jobId: number, workerId: string): Promise<void> {
-    await prisma.$executeRaw`UPDATE scrape_jobs SET status = 'QUEUED', locked_by = NULL, attempts = GREATEST(attempts - 1, 0), run_at = now()
+    await prisma.$executeRaw`UPDATE scrape_jobs SET status = 'QUEUED', locked_by = NULL, attempts = GREATEST(attempts - 1, 0)
       WHERE id = ${jobId} AND locked_by = ${workerId} AND status = 'RUNNING'`;
   },
 
-  /** Jobs whose worker died: queued again (they resume from the sites already stored) or failed after maxAttempts. */
+  /** Jobs whose worker died: queued again (they resume from the sites already stored) or, after maxAttempts stops without a finished site, failed. */
   reap: () =>
     prisma.$queryRaw<{ id: number; list_id: number; status: JobStatus }[]>`
       UPDATE scrape_jobs SET locked_by = NULL,
         status = CASE WHEN attempts >= max_attempts THEN 'FAILED'::"JobStatus" ELSE 'QUEUED'::"JobStatus" END,
         finished_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END,
-        error = 'the worker stopped responding'
+        error = CASE WHEN attempts >= max_attempts
+          THEN 'the worker stopped ' || attempts || ' times in a row without finishing a site'
+          ELSE 'the worker stopped; the job continues from its stored sites' END
       WHERE status = 'RUNNING' AND heartbeat_at < now() - make_interval(secs => ${STALE_AFTER_SEC})
       RETURNING id, list_id, status`,
 

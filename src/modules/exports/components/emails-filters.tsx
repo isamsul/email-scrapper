@@ -1,7 +1,9 @@
+import { UploadDateFilter } from '@/components/shared/upload-date-filter';
 import { FormMultiSelect } from '@/components/ui/form-multi-select';
 import type { CategoryDto } from '@/modules/categories/categories.types';
 import type { ListOptionDto } from '../exports.types';
 import { DomainFilter } from './domain-filter';
+import { ExportStatusFilter } from './export-status-filter';
 import { splitCsv } from './export-params';
 import { UniqueSwitch } from './unique-switch';
 
@@ -11,7 +13,8 @@ interface EmailsFiltersProps {
   lists: ListOptionDto[];
 }
 
-/** The controls of the emails filter bar (after the search box): categories, lists, each-once and domain endings. */
+/** The controls of the emails filter bar (after the search box): categories, lists, upload date, export status, each-once
+ * and domain endings. */
 export function EmailsFilters({ params, categories, lists }: EmailsFiltersProps) {
   const categoryIds = new Set(splitCsv(params.categoryId));
   const chosen = new Set(splitCsv(params.lists));
@@ -54,6 +57,8 @@ export function EmailsFilters({ params, categories, lists }: EmailsFiltersProps)
           options={options}
         />
       </div>
+      <UploadDateFilter from={params.uploadedFrom} to={params.uploadedTo} />
+      <ExportStatusFilter value={params.exported} />
       <UniqueSwitch on={params.unique !== '0'} />
       <DomainFilter include={params.include} exclude={params.exclude} generic={params.generic === '1'} />
     </>

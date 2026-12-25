@@ -9,6 +9,8 @@ export interface ListDto {
   siteCount: number;
   emailCount: number;
   status: ListStatusValue;
+  /** When a file last added sites to the list. */
+  uploadedAt: string;
   createdAt: string;
   updatedAt: string;
 }

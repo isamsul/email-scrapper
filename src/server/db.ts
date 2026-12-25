@@ -11,6 +11,8 @@ import { env } from './env';
 function createClient(): PrismaClient {
   const adapter = new PrismaPg({
     connectionString: env().DATABASE_URL,
+    // The adapter reads timestamps as UTC whatever offset the server writes, so the session has to be UTC.
+    options: '-c timezone=UTC',
     max: env().DB_POOL_MAX,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,

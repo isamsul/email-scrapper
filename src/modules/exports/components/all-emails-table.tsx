@@ -1,3 +1,4 @@
+import { LocalDate } from '@/components/shared/local-date';
 import { SortHeader, Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { TruncateTip } from '@/components/ui/truncate-tip';
 import { hostOf } from '@/lib/format';
@@ -11,19 +12,23 @@ interface AllEmailsTableProps {
 }
 
 // The table never scrolls sideways: fixed layout, shares of the width per screen size, and the less important
-// columns drop out on narrower screens (Website from md, List from lg, Found on and Category from xl).
+// columns drop out on narrower screens (Website from md, List and Exported from lg, Found on and Category from xl,
+// Uploaded from 2xl).
 const SHOW = {
   website: 'hidden md:table-cell',
   list: 'hidden lg:table-cell',
   late: 'hidden xl:table-cell',
+  last: 'hidden 2xl:table-cell',
 };
 const COLS = [
-  'w-[48%] md:w-[38%] lg:w-[32%] xl:w-[24%]', // email
-  'w-[52%] md:w-[30%] lg:w-[22%] xl:w-[16%]', // name
-  'hidden md:table-column md:w-[32%] lg:w-[20%] xl:w-[14%]', // website
-  'hidden xl:table-column xl:w-[18%]', // found on
-  'hidden lg:table-column lg:w-[26%] xl:w-[17%]', // list
-  'hidden xl:table-column xl:w-[11%]', // category
+  'w-[48%] md:w-[38%] lg:w-[28%] xl:w-[22%] 2xl:w-[20%]', // email
+  'w-[52%] md:w-[30%] lg:w-[18%] xl:w-[14%] 2xl:w-[13%]', // name
+  'hidden md:table-column md:w-[32%] lg:w-[18%] xl:w-[13%] 2xl:w-[12%]', // website
+  'hidden xl:table-column xl:w-[14%]', // found on
+  'hidden lg:table-column lg:w-[20%] xl:w-[14%] 2xl:w-[13%]', // list
+  'hidden xl:table-column xl:w-[10%] 2xl:w-[9%]', // category
+  'hidden 2xl:table-column 2xl:w-[9%]', // uploaded
+  'hidden lg:table-column lg:w-[16%] xl:w-[13%] 2xl:w-[10%]', // exported
 ];
 
 /**
@@ -48,6 +53,8 @@ export function AllEmailsTable({ rows, sort, order, sortHref }: AllEmailsTablePr
             <Th className={SHOW.late}>Found on</Th>
             <SortHeader label="List" field="list" {...header} className={SHOW.list} />
             <Th className={SHOW.late}>Category</Th>
+            <Th className={SHOW.last}>Uploaded</Th>
+            <Th className={SHOW.list}>Exported</Th>
           </Tr>
         </THead>
         <TBody>
@@ -70,6 +77,12 @@ export function AllEmailsTable({ rows, sort, order, sortHref }: AllEmailsTablePr
               </Td>
               <Td className={`${SHOW.list} truncate`}>{r.listName}</Td>
               <Td className={`${SHOW.late} truncate text-muted-foreground`}>{r.categoryName}</Td>
+              <Td className={`${SHOW.last} truncate text-muted-foreground`}>
+                <LocalDate iso={r.uploadedAt} />
+              </Td>
+              <Td className={`${SHOW.list} truncate text-muted-foreground`}>
+                <LocalDate iso={r.exportedAt} />
+              </Td>
             </Tr>
           ))}
         </TBody>

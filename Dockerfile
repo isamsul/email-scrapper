@@ -41,9 +41,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 CMD ["node", "--max-old-space-size=320", "server.js"]
 
 # ---- worker: bundled worker + Chromium (sandboxed, non-root) ----
+# MALLOC_ARENA_MAX: glibc otherwise keeps freed memory in up to 8 arenas per core, which counts against the hard limit.
 FROM node:${NODE_VERSION} AS worker
 ENV NODE_ENV=production SERVICE_NAME=worker PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    SCRAPER_DATA_DIR=/app/data UV_THREADPOOL_SIZE=16
+    SCRAPER_DATA_DIR=/app/data UV_THREADPOOL_SIZE=16 MALLOC_ARENA_MAX=2
 WORKDIR /app
 RUN groupadd -r app && useradd -r -g app -u 1001 -m app
 COPY --from=prod-deps /app/node_modules ./node_modules
