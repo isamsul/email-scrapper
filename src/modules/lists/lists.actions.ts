@@ -11,6 +11,7 @@ import { actionUser } from '@/server/actions/guard';
 import { runAction } from '@/server/actions/run-action';
 import {
   bulkActionSchema,
+  bulkCategorySchema,
   bulkDeleteSchema,
   importOptionsSchema,
   listIdParamsSchema,
@@ -72,6 +73,18 @@ export async function bulkListAction(
     const { data } = await api<BulkResult>('/lists/bulk', { method: 'POST', body });
     refresh();
     return { data, message: bulkMessage(body.action === 'cancel' ? 'stopped' : 'queued', data) };
+  });
+}
+
+/** Moves several lists to another category. */
+export async function bulkCategoryAction(
+  input: z.input<typeof bulkCategorySchema>,
+): Promise<ActionResult<BulkResult>> {
+  return runAction(bulkCategorySchema, input, async (body) => {
+    await actionUser();
+    const { data } = await api<BulkResult>('/lists/bulk-category', { method: 'POST', body });
+    refresh();
+    return { data, message: bulkMessage('moved', data) };
   });
 }
 

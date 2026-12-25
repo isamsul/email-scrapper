@@ -2,5 +2,5 @@
 export const EXPORT_COLUMNS = ['name', 'email', 'website', 'link', 'list', 'category'] as const;
 export type ExportColumn = (typeof EXPORT_COLUMNS)[number];
 
-/** What an export has unless told otherwise (the columns of the first versions of this export). */
-export const DEFAULT_COLUMNS: ExportColumn[] = ['name', 'email', 'website', 'link'];
+/** What an export has unless told otherwise; the rest ("Found on" link, list, category) are opt-in. */
+export const DEFAULT_COLUMNS: ExportColumn[] = ['name', 'email', 'website'];

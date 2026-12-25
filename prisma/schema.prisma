@@ -35,6 +35,7 @@ enum JobKind {
   RETRY_RATE_LIMITED // fetch only the pages servers refused with 429/503
   RETRY_BUDGET // continue sites that ran out of time from their saved queue
   RETRY_CAPPED // continue sites that stopped at the page cap
+  RETRY_CRASHED // re-crawl only the sites given up as worker-crashed, one at a time
   REBUILD // rebuild the output rows from the stored results, no network
 }
 
@@ -85,6 +86,7 @@ model List {
   status     ListStatus @default(IDLE)
   summary    Json? // counts and failure reasons of the last finished job
   createdBy  String?    @map("created_by")
+  uploadedAt DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz(3) // the last upload that added sites
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -97,6 +99,7 @@ model List {
   @@unique([categoryId, name])
   @@index([status])
   @@index([createdAt(sort: Desc)])
+  @@index([uploadedAt(sort: Desc)])
   @@map("lists")
 }
 
@@ -126,6 +129,7 @@ model ListSite {
   /// zstd JSON of the engine's ResumeState: only for crawls that stopped short
   resume       Bytes?
   scrapedAt    DateTime? @map("scraped_at") @db.Timestamptz(3)
+  crashes      Int       @default(0) // crawls of this site that began and never ended: the worker died during them
 
   list List @relation(fields: [listId], references: [id], onDelete: Cascade)
 
@@ -150,6 +154,15 @@ model ListEmail {
   @@map("list_emails")
 }
 
+/// Every address that was in a finished export download, whichever list it came from.
+model ExportedEmail {
+  email           String   @id
+  firstExportedAt DateTime @map("first_exported_at") @db.Timestamptz(3)
+  lastExportedAt  DateTime @map("last_exported_at") @db.Timestamptz(3)
+
+  @@map("exported_emails")
+}
+
 /// The job queue: claimed with FOR UPDATE SKIP LOCKED, woken with NOTIFY scraper_jobs.
 model ScrapeJob {
   id          Int       @id @default(autoincrement())
@@ -158,8 +171,8 @@ model ScrapeJob {
   status      JobStatus @default(QUEUED)
   priority    Int       @default(0)
   runAt       DateTime  @default(now()) @map("run_at") @db.Timestamptz(3)
-  attempts    Int       @default(0)
-  maxAttempts Int       @default(3) @map("max_attempts")
+  attempts    Int       @default(0) // attempts in a row that finished no site (a finished site sets it back to 1)
+  maxAttempts Int       @default(5) @map("max_attempts")
   lockedBy    String?   @map("locked_by")
   heartbeatAt DateTime? @map("heartbeat_at") @db.Timestamptz(3)
   startedAt   DateTime? @map("started_at") @db.Timestamptz(3)

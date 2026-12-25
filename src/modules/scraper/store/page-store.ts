@@ -49,6 +49,7 @@ const LOAD_BATCH = 300;
 const FLUSH_MS = 250;
 const FLUSH_OPS = 500;
 const ROWS_PER_STATEMENT = 200;
+const MAX_SITEMAPS = 200; // origins; a job of thousands of sites must not keep every site's URLs until it ends
 
 function entryOf(r: RawPage): Entry {
   const at = r.fetched_at.getTime();
@@ -314,9 +315,13 @@ export class PageStore {
 
   private sitemap(origin: string, load: () => Promise<string[]>, complete: () => boolean): Promise<string[]> {
     let p = this.sitemaps.get(origin);
-    if (!p) {
+    if (p) {
+      this.sitemaps.delete(origin); // set again below: the map's order is "last used"
+      this.sitemaps.set(origin, p);
+    } else {
       p = load();
       this.sitemaps.set(origin, p);
+      if (this.sitemaps.size > MAX_SITEMAPS) this.sitemaps.delete(this.sitemaps.keys().next().value!);
       p.then(
         () => {
           if (!complete()) this.sitemaps.delete(origin);
@@ -327,7 +332,7 @@ export class PageStore {
     return p;
   }
 
-  /** Sitemaps are kept for one job only. */
+  /** Sitemaps are kept for one job only (and within it, those of the last MAX_SITEMAPS origins used). */
   forgetSitemaps(): void {
     this.sitemaps.clear();
   }

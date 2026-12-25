@@ -12,7 +12,9 @@ type Row = NonNullable<Awaited<ReturnType<typeof jobsRepository.findById>>>;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-export function toJobDto(j: Row): JobDto {
+const crashedByJob = async () => new Map((await jobsRepository.crashedJobs()).map((r) => [r.id, r.crashed]));
+
+export function toJobDto(j: Row, crashedSites = 0): JobDto {
   const summary = j.summary as { text?: string } | null;
   return {
     id: j.id,
@@ -33,19 +35,21 @@ export function toJobDto(j: Row): JobDto {
     startedAt: iso(j.startedAt),
     finishedAt: iso(j.finishedAt),
     createdAt: j.createdAt.toISOString(),
+    crashedSites,
   };
 }
 
 export const jobsService = {
   async list(q: JobListQuery): Promise<Paginated<JobDto>> {
-    const { data, meta } = await jobsRepository.list(q);
-    return { items: data.map(toJobDto), meta: meta as PageMeta };
+    const crashed = await crashedByJob();
+    const { data, meta } = await jobsRepository.list(q, q.crashed ? [...crashed.keys()] : undefined);
+    return { items: data.map((j) => toJobDto(j, crashed.get(j.id))), meta: meta as PageMeta };
   },
 
   async get(id: number): Promise<JobDto> {
     const j = await jobsRepository.findById(id);
     if (!j) throw AppError.notFound('Job');
-    return toJobDto(j);
+    return toJobDto(j, (await crashedByJob()).get(id));
   },
 
   /** Queues a job for a list and rings the workers' doorbell. One active job per list. */
@@ -157,7 +161,12 @@ export const jobsService = {
     return (await jobsRepository.activeForList(listId))?.id ?? null;
   },
 
+  /** Jobs per status, plus CRASHED: the lists that still have worker-crashed sites. */
   async counts(): Promise<Record<string, number>> {
-    return Object.fromEntries((await jobsRepository.counts()).map((c) => [c.status, c._count._all]));
+    const [byStatus, crashed] = await Promise.all([jobsRepository.counts(), jobsRepository.crashedJobs()]);
+    return {
+      ...Object.fromEntries(byStatus.map((c) => [c.status, c._count._all])),
+      CRASHED: crashed.length,
+    };
   },
 };

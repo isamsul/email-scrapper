@@ -1,3 +1,6 @@
+/** One CSV, or a ZIP with a CSV per category. */
+export type ExportFormat = 'csv' | 'zip';
+
 /** What the file name says about the rows: the same for the download and for the modal's preview. */
 export interface FileNameParts {
   /** Names of the lists chosen by hand. */
@@ -9,6 +12,10 @@ export interface FileNameParts {
   generic: boolean;
   include: string[];
   exclude: string[];
+  exported?: 'yes' | 'no';
+  uploadedFrom?: string;
+  uploadedTo?: string;
+  format: ExportFormat;
 }
 
 function base({ lists, categories }: Pick<FileNameParts, 'lists' | 'categories'>): string {
@@ -27,11 +34,14 @@ export function exportFileName(p: FileNameParts): string {
     p.generic ? 'generic' : '',
     p.include.length ? `incl-${p.include.join('-')}` : '',
     p.exclude.length ? `excl-${p.exclude.join('-')}` : '',
+    p.exported ? (p.exported === 'yes' ? 'exported' : 'not-exported') : '',
+    p.uploadedFrom ? `from-${p.uploadedFrom}` : '',
+    p.uploadedTo ? `until-${p.uploadedTo}` : '',
     p.q ? `search-${p.q}` : '',
   ];
   return `${parts
     .filter(Boolean)
     .join('.')
     .replace(/[^\w.-]+/g, '_')
-    .slice(0, 150)}.csv`;
+    .slice(0, 150)}.${p.format}`;
 }

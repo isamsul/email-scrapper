@@ -8,12 +8,18 @@ export interface EmailRowDto {
   listId: number;
   listName: string;
   categoryName: string;
+  /** When its list was uploaded. */
+  uploadedAt: string;
+  /** When the address was last in a finished download, from any list. */
+  exportedAt: string | null;
 }
 
 /** What the export modal shows before the download. */
 export interface ExportCountDto {
   rows: number;
   lists: number;
+  /** Categories with at least one row: the files of a ZIP export. */
+  categories: number;
 }
 
 /** A list the picker offers. */

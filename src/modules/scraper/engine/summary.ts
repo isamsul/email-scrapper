@@ -4,7 +4,7 @@ import type { Assigned } from './output';
 import { fmtDuration } from './run-site';
 import { baseHost } from './urls';
 
-const REASON_CODES = new Set(['unreachable', 'robots-disallowed', 'robots-unavailable', 'timeout', 'browser-error', 'internal-error']);
+const REASON_CODES = new Set(['unreachable', 'robots-disallowed', 'robots-unavailable', 'timeout', 'browser-error', 'internal-error', 'worker-crashed']);
 
 /** Failure reason for the summary's counts: older rows can hold raw exception text. */
 export const reasonCode = (error: string): string => (REASON_CODES.has(error) ? error : 'other');

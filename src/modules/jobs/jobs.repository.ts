@@ -32,14 +32,28 @@ type JobPage = { data: JobRow[]; meta: PageMeta };
 
 export const jobsRepository = {
   /** query-builder-prisma types nested selects structurally as `unknown`; the rows are exactly JobRow. */
-  list: (q: JobListQuery): Promise<JobPage> =>
+  list: (q: JobListQuery, ids?: number[]): Promise<JobPage> =>
     new QueryBuilder(prisma.scrapeJob)
-      .filter({ status: q.status, listId: q.listId })
-      .where(q.q ? { list: { name: { contains: q.q, mode: 'insensitive' } } } : {})
+      .filter({ status: ids ? undefined : q.status, listId: q.listId })
+      .where({
+        ...(q.q ? { list: { name: { contains: q.q, mode: 'insensitive' } } } : {}),
+        ...(ids ? { id: { in: ids } } : {}),
+      })
       .sortBy({ sortBy: pickSort(q.sort, SORTABLE, 'createdAt'), sortOrder: q.order })
       .paginate({ page: q.page, limit: q.limit })
       .select(jobSelect)
       .executeWithMeta() as Promise<JobPage>,
+
+  /**
+   * Lists that have worker-crashed sites now, each with the job that stands for it (the active one, else the
+   * newest) and how many such sites there are.
+   */
+  crashedJobs: () =>
+    prisma.$queryRaw<{ id: number; crashed: number }[]>`
+      SELECT DISTINCT ON (j.list_id) j.id, s.crashed FROM scrape_jobs j
+      JOIN (SELECT list_id, count(*)::int AS crashed FROM list_sites WHERE error = 'worker-crashed' GROUP BY list_id) s
+        ON s.list_id = j.list_id
+      ORDER BY j.list_id, j.status IN ('QUEUED', 'RUNNING', 'PAUSED') DESC, j.created_at DESC, j.id DESC`,
 
   findById: (id: number) => prisma.scrapeJob.findUnique({ where: { id }, select: jobSelect }),
 
@@ -142,6 +156,11 @@ export const jobsRepository = {
       if (!res.count) return null;
       const job = await tx.scrapeJob.findUniqueOrThrow({ where: { id }, select: { listId: true } });
       await tx.list.update({ where: { id: job.listId }, data: { status: 'QUEUED' } });
+      // Run again by hand: sites the worker died on get a clean start too.
+      await tx.listSite.updateMany({
+        where: { listId: job.listId, crashes: { gt: 0 } },
+        data: { crashes: 0 },
+      });
       return job;
     });
   },

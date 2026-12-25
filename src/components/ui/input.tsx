@@ -10,9 +10,16 @@ export const inputClass = cn(
   'file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium',
 );
 
+/*
+ * Chrome draws a date field as one inner box holding the text and then the calendar button. In a flex field that box
+ * is only as wide as its text, which leaves the button in the middle: a grid stretches it, so the button ends up right.
+ */
+const dateClass = 'grid items-center [&::-webkit-calendar-picker-indicator]:cursor-pointer';
+
 /** A single-line text input. Pair it with <FormField> for its label, hint and error. */
 export function Input({ className, type = 'text', ...props }: ComponentProps<'input'>) {
-  return <input type={type} className={cn(inputClass, className)} {...props} />;
+  const isDate = type === 'date' || type === 'datetime-local';
+  return <input type={type} className={cn(inputClass, isDate && dateClass, className)} {...props} />;
 }
 
 /** A multi-line text input. */

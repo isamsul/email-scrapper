@@ -5,6 +5,7 @@ import { parseBody, parseParams, parseQuery } from '@/server/http/parse';
 import { created, noContent, ok } from '@/server/http/response';
 import {
   bulkActionSchema,
+  bulkCategorySchema,
   bulkDeleteSchema,
   emailListQuerySchema,
   importOptionsSchema,
@@ -54,6 +55,10 @@ export const listsController = {
   bulk: async ({ req, user, ip }: AuthedArgs<unknown>) => {
     const { ids, filter, action } = await parseBody(req, bulkActionSchema);
     return ok(await listsService.bulk({ ids, filter }, action, user, ip));
+  },
+  bulkCategory: async ({ req, user, ip }: AuthedArgs<unknown>) => {
+    const { ids, filter, categoryId } = await parseBody(req, bulkCategorySchema);
+    return ok(await listsService.bulkCategory({ ids, filter }, categoryId, user, ip));
   },
   bulkDelete: async ({ req, user, ip }: AuthedArgs<unknown>) => {
     const { ids, filter } = await parseBody(req, bulkDeleteSchema);

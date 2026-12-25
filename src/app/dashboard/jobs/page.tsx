@@ -26,6 +26,7 @@ const FILTERS = [
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'FAILED', label: 'Failed' },
   { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'CRASHED', label: 'Worker-crashed' }, // not a job status: lists with sites still to retry
 ] as const;
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -35,7 +36,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     getJobs({ ...sp, limit: String(limit) }),
     getJobCounts(),
   ]);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const { CRASHED = 0, ...byStatus } = counts;
+  const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+  const selected = sp.crashed ? 'CRASHED' : sp.status;
   return (
     <AuthBoundary>
       <FillPage>
@@ -50,12 +53,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             className="flex shrink-0 flex-wrap gap-2 border-b px-5 py-3"
           >
             {FILTERS.map((f) => {
-              const active = sp.status === f.value || (!sp.status && !f.value);
-              const n = f.value ? (counts[f.value] ?? 0) : total;
+              const active = selected === f.value || (!selected && !f.value);
+              const n = f.value === 'CRASHED' ? CRASHED : f.value ? (byStatus[f.value] ?? 0) : total;
+              const query = f.value === 'CRASHED' ? { crashed: '1' } : { status: f.value };
               return (
                 <Link
                   key={f.label}
-                  href={hrefWith('/dashboard/jobs', {}, { status: f.value }) as Route}
+                  href={hrefWith('/dashboard/jobs', {}, query) as Route}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring',

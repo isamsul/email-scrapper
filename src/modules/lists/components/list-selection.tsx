@@ -80,7 +80,7 @@ export function ListSelectionProvider({
       <div
         className={cn(
           'flex min-h-0 flex-1 flex-col transition-[padding] duration-200 ease-out',
-          selected.length > 0 && 'pb-16',
+          selected.length > 0 && 'pb-28 md:pb-16', // the bar wraps onto more rows on a phone
         )}
       >
         {children}

@@ -9,6 +9,7 @@ import { queueRepository, type ClaimedJob } from '../queue/queue.repository';
 import { PageStore } from '../store/page-store';
 import { sitesRepository } from '../store/sites.repository';
 import { runMaintenance } from './maintenance';
+import { MemoryGuard } from './memory-guard';
 import { processJob } from './process-job';
 import { loadSettings } from './settings';
 
@@ -26,13 +27,19 @@ const STOP_WAIT_MS = 45_000;
 export class ScrapeWorker {
   private readonly listener: PgListener;
   private readonly store = new PageStore();
+  private readonly memory: MemoryGuard;
   private readonly running = new Map<number, { ctl: AbortController; done: Promise<void> }>();
   private readonly timers: NodeJS.Timeout[] = [];
   private parallel = 1;
   private claiming = false;
   private again = false;
 
-  constructor(private readonly workerId: string) {
+  /** `onCritical` must stop this worker and restart the process: its memory is nearly used up. */
+  constructor(
+    private readonly workerId: string,
+    onCritical: () => void,
+  ) {
+    this.memory = new MemoryGuard(onCritical);
     this.listener = new PgListener(`worker:${workerId}`);
   }
 
@@ -59,6 +66,7 @@ export class ScrapeWorker {
       60_000,
     ).unref();
     await this.reap();
+    this.memory.start();
     logger.info(
       { workerId: this.workerId, parallelLists: this.parallel, cachedPages: this.store.pages },
       'worker started',
@@ -164,6 +172,7 @@ export class ScrapeWorker {
         workerId: this.workerId,
         store: this.store,
         cancel: ctl.signal,
+        memory: this.memory,
       });
       if (summary) {
         // Only the owner of the job marks the list done: a paused, cancelled or taken-over job keeps the status
@@ -201,6 +210,7 @@ export class ScrapeWorker {
   /** Graceful stop (SIGTERM): no new claims, running sites aborted, their jobs released to the queue. */
   async stop(): Promise<void> {
     requestStop('worker stopping');
+    this.memory.stop();
     for (const t of this.timers) clearInterval(t);
     for (const { ctl } of this.running.values()) ctl.abort();
     const all = Promise.allSettled([...this.running.values()].map((r) => r.done));

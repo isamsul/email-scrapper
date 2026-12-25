@@ -141,13 +141,16 @@ Conventional Commits (commitlint). There is no CI workflow by design.
 ## Using the app
 
 - **Lists**: per list, the emails (name, email, website, the page it was found on) and the websites with their
-  state. Actions: start, scrape new sites, re-scrape all, retry failed / rate-limited, continue out-of-time or
-  capped sites, rebuild output, cancel, export, delete (admin).
-- **Jobs**: the queue with live progress; cancel, run again. Lists run one after another unless **Scraper
+  state. Actions: start, scrape new sites, re-scrape all, retry failed / rate-limited / worker-crashed, continue out-of-time or
+  capped sites, rebuild output, cancel, export, delete (admin). Selected lists can be moved to another category, and the table filters by upload date.
+- **Jobs**: the queue with live progress; cancel, run again. The **Worker-crashed** filter lists what still has
+  crashed sites, with **Retry crashed** on each. Lists run one after another unless **Scraper
   config → Lists in parallel** is raised.
 - **Emails**: every email found in one table, with search, category and list filters, "each email once", and
-  only or except domain endings (`.au`, `.gov`) plus generic endings. **Export CSV** opens a dialog that starts from
-  the table's filters, shows the row count and file name, lets you pick the columns, and downloads exactly those rows.
+  only or except domain endings (`.au`, `.gov`) plus generic endings, upload date, and export status (not exported
+  yet / already exported, by address). **Export** opens a dialog that starts from the table's filters, shows the row
+  count and file name, lets you pick the columns, and downloads exactly those rows: one CSV, or with several
+  categories a ZIP with one CSV per category.
 - **Scraper config** (admin): pages, browser pages, depth, time budget, concurrency, page-cache revalidation and
   retention, MX check, and the owner's "Ignore robots.txt Disallow rules" switch (off by default; with it on,
   "Retry failed" also retries robots-disallowed sites; a 5xx robots.txt and Crawl-delay still apply). Running jobs

@@ -17,8 +17,10 @@ export function safeCallbackUrl(raw: string | undefined | null): string {
   try {
     const base = 'http://callback.invalid';
     const url = new URL(raw, base);
-    if (url.origin !== base || /[\\\t\r\n]/.test(raw)) return '/dashboard';
-    return url.pathname + url.search;
+    const target = url.pathname + url.search;
+    // The result is checked too: `/.//evil.com` normalizes to `//evil.com`, which a browser reads as another site.
+    if (url.origin !== base || target.startsWith('//') || /[\\\t\r\n]/.test(raw)) return '/dashboard';
+    return target;
   } catch {
     return '/dashboard';
   }

@@ -1,5 +1,6 @@
 import 'server-only';
 import { QueryBuilder } from 'query-builder-prisma';
+import { uploadRange } from '@/lib/date-range';
 import { prisma, type Prisma } from '@/server/db';
 import { pickSort, type PageMeta } from '@/server/http/contract';
 import type { EmailListQuery, ListFilter, ListListQuery, SiteListQuery } from './lists.schema';
@@ -13,6 +14,7 @@ export const listSelect = {
   emailCount: true,
   status: true,
   summary: true,
+  uploadedAt: true,
   createdAt: true,
   updatedAt: true,
   category: { select: { name: true } },
@@ -21,7 +23,7 @@ export const listSelect = {
 export type ListRow = Prisma.ListGetPayload<{ select: typeof listSelect }>;
 type ListPage = { data: ListRow[]; meta: PageMeta };
 
-const LIST_SORT = ['createdAt', 'updatedAt', 'name', 'siteCount', 'emailCount'] as const;
+const LIST_SORT = ['createdAt', 'uploadedAt', 'updatedAt', 'name', 'siteCount', 'emailCount'] as const;
 const SITE_SORT = ['position', 'emailCount', 'pages', 'scrapedAt'] as const;
 
 export interface NewSite {
@@ -34,6 +36,7 @@ export interface NewSite {
 const matching = (f: ListFilter): Prisma.ListWhereInput => ({
   ...(f.categoryId ? { categoryId: { in: f.categoryId } } : {}),
   ...(f.status ? { status: f.status } : {}),
+  uploadedAt: uploadRange(f),
   ...(f.q
     ? {
         OR: [
@@ -107,7 +110,8 @@ export const listsRepository = {
 
   /**
    * Creates the list (or adds to the one of that name) with its sites in one transaction. Sites already in
-   * the list (same site key) are left alone. Returns the list id and how many sites were added.
+   * the list (same site key) are left alone. Its upload date becomes now when the file brought new sites. Returns
+   * the list id and how many sites were added.
    */
   upsertWithSites: (input: {
     categoryId: number;
@@ -145,11 +149,33 @@ export const listsRepository = {
           })),
           skipDuplicates: true,
         });
-        await tx.list.update({ where: { id: list.id }, data: { siteCount: agg._count._all + res.count } });
+        await tx.list.update({
+          where: { id: list.id },
+          data: {
+            siteCount: agg._count._all + res.count,
+            ...(res.count ? { uploadedAt: new Date() } : {}),
+          },
+        });
         return { listId: list.id, added: res.count, existed: agg._count._all > 0 };
       },
       { timeout: 60_000 },
     ),
+
+  /** What a move to another category has to know about each list. */
+  namesOf: (ids: number[]) =>
+    prisma.list.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, categoryId: true } }),
+
+  /** Which of these names the category already has. */
+  async namesTaken(categoryId: number, names: string[]): Promise<Set<string>> {
+    const rows = await prisma.list.findMany({
+      where: { categoryId, name: { in: names } },
+      select: { name: true },
+    });
+    return new Set(rows.map((r) => r.name));
+  },
+
+  setCategory: (ids: number[], categoryId: number) =>
+    prisma.list.updateMany({ where: { id: { in: ids } }, data: { categoryId } }),
 
   delete: (id: number) => prisma.list.delete({ where: { id }, select: { id: true } }),
 };

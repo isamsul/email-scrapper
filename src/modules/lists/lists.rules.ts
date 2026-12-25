@@ -3,7 +3,14 @@ import type { ListDetailDto } from './lists.types';
 
 /** What can be started for a list: job actions, plus `cancel` (stops the active job). */
 export type ListAction =
-  'scrape' | 'rescrape' | 'RETRY_FAILED' | 'RETRY_RATE_LIMITED' | 'RETRY_BUDGET' | 'RETRY_CAPPED' | 'REBUILD';
+  | 'scrape'
+  | 'rescrape'
+  | 'RETRY_FAILED'
+  | 'RETRY_RATE_LIMITED'
+  | 'RETRY_BUDGET'
+  | 'RETRY_CAPPED'
+  | 'RETRY_CRASHED'
+  | 'REBUILD';
 
 type Facts = Pick<ListDetailDto, 'summary' | 'states' | 'activeJobId'>;
 export type ActionPlan = { kind: JobKindValue; rescrape: boolean } | { skip: string };
@@ -31,6 +38,10 @@ export function planAction(list: Facts, action: ListAction): ActionPlan {
       return (counts.outOfTimeSites ?? 0) > 0 ? job(action) : { skip: 'no out-of-time sites' };
     case 'RETRY_CAPPED':
       return (counts.cappedSites ?? 0) > 0 ? job(action) : { skip: 'no capped sites' };
+    case 'RETRY_CRASHED':
+      return (list.summary?.reasons?.['worker-crashed'] ?? 0) > 0
+        ? job(action)
+        : { skip: 'no worker-crashed sites' };
     case 'REBUILD':
       return scraped ? job(action) : { skip: 'not scraped yet' };
   }

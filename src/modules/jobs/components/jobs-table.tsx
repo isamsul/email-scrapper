@@ -3,6 +3,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { LinkPending } from '@/components/shared/link-pending';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
@@ -52,6 +53,11 @@ export function JobsTable({ jobs, caption = 'Scrape jobs', wrapperClassName, fil
             <Td className="whitespace-nowrap">{JOB_KIND_LABEL[j.kind]}</Td>
             <Td>
               <StatusBadge status={j.status} />
+              {j.crashedSites > 0 && (
+                <Badge tone="danger" className="mt-1 flex w-fit whitespace-nowrap">
+                  {j.crashedSites.toLocaleString()} worker-crashed
+                </Badge>
+              )}
               {j.error && j.status !== 'COMPLETED' && (
                 <p className="mt-1 max-w-48 truncate text-xs text-destructive" title={j.error}>
                   {j.error}
@@ -82,7 +88,13 @@ export function JobsTable({ jobs, caption = 'Scrape jobs', wrapperClassName, fil
                     <LinkPending />
                   </Link>
                 </Tooltip>
-                <JobActions id={j.id} status={j.status} priority={j.priority} />
+                <JobActions
+                  id={j.id}
+                  status={j.status}
+                  priority={j.priority}
+                  listId={j.listId}
+                  crashedSites={j.crashedSites}
+                />
               </div>
             </Td>
           </Tr>

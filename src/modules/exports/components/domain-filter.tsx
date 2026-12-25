@@ -1,5 +1,5 @@
-import { SlidersHorizontal } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { cn } from 'cn';
+import { Globe } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Disclosure } from '@/components/ui/disclosure';
@@ -23,13 +23,13 @@ export function DomainFilter({ include, exclude, generic }: DomainFilterProps) {
     <Disclosure
       className="relative"
       summaryLabel={active ? `Domain endings, ${active} set` : 'Domain endings'}
-      summaryClassName={`${buttonVariants({ variant: 'outline' })} list-none [&::-webkit-details-marker]:hidden cursor-pointer`}
-      summary={
-        <>
-          <SlidersHorizontal aria-hidden /> Domain endings
-          {active > 0 && <Badge tone="primary">{active}</Badge>}
-        </>
-      }
+      tip="Domain endings"
+      summaryClassName={cn(
+        buttonVariants({ variant: 'outline', size: 'icon' }),
+        'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+        active > 0 && 'border-primary bg-info-soft text-primary',
+      )}
+      summary={<Globe aria-hidden />}
     >
       <div
         key={`${include}|${exclude}|${generic}`} // the fields start over when the URL's values change (Clear)

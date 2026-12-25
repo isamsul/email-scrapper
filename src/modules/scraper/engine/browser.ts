@@ -27,7 +27,41 @@ export function firstLine(e: unknown): string {
   return String((e as Error)?.message ?? e).split('\n')[0].trim();
 }
 
-let browserPromise: Promise<Browser> | null = null;
+/** One Chromium process and how much it has been used. */
+interface Instance {
+  promise: Promise<Browser>;
+  contexts: number; // sites using it now
+  served: number; // sites it has served
+  closing: boolean;
+}
+let current: Instance | null = null;
+const instances = new Set<Instance>();
+
+// Chromium's memory only grows with the sites it has shown, and the worker lives for weeks: it is replaced once it is
+// idle after RECYCLE_AFTER sites, and at RECYCLE_NOW even while in use (its last sites finish in the old process).
+const RECYCLE_AFTER = 40;
+const RECYCLE_NOW = 120;
+let recycleWhenIdle = false;
+
+function retire(i: Instance): void {
+  if (current === i) { current = null; recycleWhenIdle = false; }
+  if (i.contexts > 0 || i.closing) return;
+  i.closing = true;
+  i.promise.then((b) => b.close()).catch(() => {}).finally(() => instances.delete(i));
+}
+
+function release(i: Instance): void {
+  i.contexts--;
+  if (i.contexts === 0 && (i !== current || recycleWhenIdle || i.served >= RECYCLE_AFTER)) retire(i);
+}
+
+/** Replaces Chromium as soon as no site uses it (the worker asks for this when memory is high). */
+export function recycleBrowser(): void {
+  if (!current) return;
+  if (current.contexts === 0) retire(current);
+  else recycleWhenIdle = true;
+}
+
 const browserLimit = pLimit(4);
 
 /** Browser pages open at once across every site (the config page's "browser pool"); a running page keeps its slot. */
@@ -48,25 +82,30 @@ function browserEnv(): Record<string, string> {
   return Object.fromEntries(keep.flatMap((k) => (process.env[k] ? [[k, process.env[k] as string]] : [])));
 }
 
-function getBrowser(): Promise<Browser> {
-  if (!browserPromise) {
+function getBrowser(): Instance {
+  if (current && current.served >= RECYCLE_NOW) retire(current);
+  if (!current) {
     const sandbox = process.env.SCRAPER_NO_SANDBOX !== '1';
     const p = chromium.launch({ headless: true, chromiumSandbox: sandbox, env: browserEnv() });
-    browserPromise = p;
+    const i: Instance = { promise: p, contexts: 0, served: 0, closing: false };
+    current = i;
+    instances.add(i);
     p.then(
       (b) => b.on('disconnected', () => {
-        if (browserPromise === p) browserPromise = null;
-        log.warn('headless browser disconnected; a new one starts on the next request');
+        if (current === i) current = null;
+        instances.delete(i);
+        if (!i.closing) log.warn('headless browser disconnected; a new one starts on the next request');
       }),
       (err) => {
-        if (browserPromise === p) browserPromise = null;
+        if (current === i) current = null;
+        instances.delete(i);
         if (sandbox && /sandbox|namespace/i.test(String(err))) {
           log.error('Chromium could not start its sandbox. See README "Headless browser sandbox" (or set SCRAPER_NO_SANDBOX=1)');
         }
       },
     );
   }
-  return browserPromise;
+  return current;
 }
 
 /** Runs `playwright install chromium` with the installed Playwright's own CLI, output shown on the terminal. */
@@ -102,12 +141,12 @@ export async function ensureBrowser(): Promise<void> {
 }
 
 export async function closeBrowser(): Promise<void> {
-  const p = browserPromise;
-  browserPromise = null;
-  if (p) {
-    const b = await p.catch(() => null);
+  current = null;
+  await Promise.all([...instances].map(async (i) => {
+    i.closing = true;
+    const b = await i.promise.catch(() => null);
     await b?.close().catch(() => {});
-  }
+  }));
 }
 
 /** Skips images, media and fonts, and keeps every request (popups' too) off private and local addresses. */
@@ -139,16 +178,24 @@ const CLOSED = /closed|disconnected|Target/i;
 /** A browser context for one site, with a page fetcher that matches the HTTP fetcher's contract. */
 export function makeBrowserFetcher(signal?: AbortSignal): { fetcher: Fetcher; close: () => Promise<void> } {
   let ctxPromise: Promise<BrowserContext> | null = null;
+  let held: Instance | null = null; // the Chromium this site's context is in
+  let closed = false; // a page still opening when the site ends must not open a new context
+  const open = async () => {
+    if (held) release(held);
+    const i = getBrowser();
+    held = i;
+    i.contexts++;
+    i.served++;
+    return newContext(await i.promise);
+  };
   const ctx = () => {
     if (!ctxPromise) {
-      const p = getBrowser()
-        .then(newContext)
-        .catch(async (err) => {
-          // the shared browser died between launch and now: start a fresh one once
-          if (!CLOSED.test(String(err))) throw err;
-          browserPromise = null;
-          return newContext(await getBrowser());
-        });
+      const p = open().catch(async (err) => {
+        // the shared browser died between launch and now: start a fresh one once
+        if (closed || !CLOSED.test(String(err))) throw err;
+        if (current === held) current = null;
+        return open();
+      });
       ctxPromise = p;
       p.catch(() => { if (ctxPromise === p) ctxPromise = null; });
     }
@@ -159,7 +206,7 @@ export function makeBrowserFetcher(signal?: AbortSignal): { fetcher: Fetcher; cl
     try {
       return await (await ctx()).newPage();
     } catch (err) {
-      if (!CLOSED.test(String(err))) throw err;
+      if (closed || !CLOSED.test(String(err))) throw err;
       ctxPromise = null;
       return (await ctx()).newPage();
     }
@@ -194,8 +241,11 @@ export function makeBrowserFetcher(signal?: AbortSignal): { fetcher: Fetcher; cl
       }
     }), signal, null);
   const close = async () => {
+    closed = true;
     const c = await ctxPromise?.catch(() => null);
     await c?.close().catch(() => {});
+    if (held) release(held);
+    held = null;
   };
   return { fetcher, close };
 }

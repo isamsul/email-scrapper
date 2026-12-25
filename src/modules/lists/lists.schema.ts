@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { categoryNameSchema } from '@/modules/categories/categories.schema';
+import { datesInOrder, DATES_IN_ORDER, uploadDateFields } from '@/lib/date-range';
 import { listQuerySchema } from '@/server/http/contract';
 
 export const MAX_FILES = 20;
@@ -50,17 +51,23 @@ const categoryIdsSchema = z
             .map((s) => s.trim())
             .filter(Boolean)
         : v,
-    z.array(z.coerce.number().int().positive()).max(100).optional(),
+    z.array(z.coerce.number().int().positive()).max(1000).optional(),
   )
   .transform((ids) => (ids?.length ? ids : undefined));
 
-export const listListQuerySchema = listQuerySchema.extend({
+const listFilterFields = {
+  q: listQuerySchema.shape.q,
   categoryId: categoryIdsSchema,
   status: listStatusSchema.optional(),
-});
+  ...uploadDateFields,
+};
+
+export const listListQuerySchema = listQuerySchema
+  .extend(listFilterFields)
+  .refine(datesInOrder, DATES_IN_ORDER);
 
 /** The search and filters of the lists table: what "select all matching" stands for. */
-export const listFilterSchema = listListQuerySchema.pick({ q: true, categoryId: true, status: true });
+export const listFilterSchema = z.object(listFilterFields).refine(datesInOrder, DATES_IN_ORDER);
 
 export const siteListQuerySchema = listQuerySchema.extend({
   state: z.enum(['PENDING', 'DONE', 'FAILED']).optional(),
@@ -100,12 +107,17 @@ export const bulkActionSchema = bulkTargetSchema
       'RETRY_RATE_LIMITED',
       'RETRY_BUDGET',
       'RETRY_CAPPED',
+      'RETRY_CRASHED',
       'REBUILD',
       'cancel',
     ]),
   })
   .refine(oneTarget, TARGET_MESSAGE);
 export const bulkDeleteSchema = bulkTargetSchema.refine(oneTarget, TARGET_MESSAGE);
+export const bulkCategorySchema = bulkTargetSchema
+  .extend({ categoryId: z.coerce.number().int().positive('Choose a category.') })
+  .refine(oneTarget, TARGET_MESSAGE);
 
 export type BulkActionInput = z.infer<typeof bulkActionSchema>;
+export type BulkTarget = z.infer<typeof bulkDeleteSchema>;
 export type ListFilter = z.infer<typeof listFilterSchema>;

@@ -1,10 +1,15 @@
 'use client';
 
 import { cn } from 'cn';
-import { Check, Plus, Search } from 'lucide-react';
+import { Check, Minus, Plus, Search } from 'lucide-react';
 import { useEffect, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { Button } from './button';
 import type { SelectOption } from './select';
+
+/** The row index of "Select all", above the options (which start at 0). */
+export const SELECT_ALL = -1;
+
+const rowClass = 'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm';
 
 interface ComboboxPopupProps {
   baseId: string;
@@ -19,6 +24,8 @@ interface ComboboxPopupProps {
   isSelected: (value: string) => boolean;
   /** Several options can be chosen: a check square leads each row and a footer counts the chosen ones. */
   multiple?: boolean;
+  /** Shows "Select all" as the first row: how many options it covers and how many of them are chosen. */
+  selectAll?: { count: number; picked: number; matching: boolean };
   selectedCount?: number;
   onClear?: () => void;
   active: number;
@@ -30,6 +37,21 @@ interface ComboboxPopupProps {
   createLabel?: string;
   creating: boolean;
   onCreate: () => void;
+}
+
+function CheckSquare({ state }: { state: 'on' | 'some' | 'off' }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150',
+        state === 'off' ? 'border-input bg-surface' : 'border-primary bg-primary text-primary-foreground',
+      )}
+    >
+      {state === 'on' && <Check className="size-3" />}
+      {state === 'some' && <Minus className="size-3" />}
+    </span>
+  );
 }
 
 /** The popup of a Combobox: the search field, the matching options, or the empty state with its create button. */
@@ -44,6 +66,7 @@ export function ComboboxPopup({
   options,
   isSelected,
   multiple,
+  selectAll,
   selectedCount = 0,
   onClear,
   active,
@@ -55,10 +78,12 @@ export function ComboboxPopup({
   creating,
   onCreate,
 }: ComboboxPopupProps) {
+  const rowId = (i: number) => `${baseId}-opt-${i === SELECT_ALL ? 'all' : i}`;
+  const activeId = rowId(active);
   // Keep the active option in view while the arrow keys move through a long list.
   useEffect(() => {
-    document.getElementById(`${baseId}-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [baseId, active]);
+    document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
   return (
     <div
       ref={popupRef}
@@ -76,7 +101,7 @@ export function ComboboxPopup({
           role="searchbox"
           aria-label="Search"
           aria-controls={`${baseId}-list`}
-          aria-activedescendant={options.length ? `${baseId}-opt-${active}` : undefined}
+          aria-activedescendant={options.length ? activeId : undefined}
           autoComplete="off"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
@@ -92,35 +117,42 @@ export function ComboboxPopup({
           aria-multiselectable={multiple || undefined}
           className="max-h-56 overflow-auto p-1"
         >
+          {selectAll && (
+            <li
+              id={rowId(SELECT_ALL)}
+              role="option"
+              aria-selected={selectAll.picked === selectAll.count}
+              onPointerEnter={() => onActive(SELECT_ALL)}
+              onClick={() => onPick(SELECT_ALL)}
+              className={cn(rowClass, 'font-medium', active === SELECT_ALL && 'bg-muted')}
+            >
+              <CheckSquare
+                state={selectAll.picked === selectAll.count ? 'on' : selectAll.picked ? 'some' : 'off'}
+              />
+              <span className="min-w-0 flex-1 truncate tabular">
+                {selectAll.picked === selectAll.count ? 'Deselect all' : 'Select all'}
+                {selectAll.matching && ' matching'} ({selectAll.count})
+              </span>
+            </li>
+          )}
           {options.map((o, i) => (
             <li
               key={o.value}
-              id={`${baseId}-opt-${i}`}
+              id={rowId(i)}
               role="option"
               aria-selected={isSelected(o.value)}
               aria-disabled={o.disabled || undefined}
               onPointerEnter={() => onActive(i)}
               onClick={() => onPick(i)}
               className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm',
+                rowClass,
                 i === active && 'bg-muted',
                 o.disabled && 'cursor-not-allowed opacity-50',
               )}
             >
-              {multiple && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    'flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150',
-                    isSelected(o.value)
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-input bg-surface',
-                  )}
-                >
-                  {isSelected(o.value) && <Check className="size-3" />}
-                </span>
-              )}
-              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+              {multiple && <CheckSquare state={isSelected(o.value) ? 'on' : 'off'} />}
+              {/* A long name wraps instead of being cut: the popup is only as wide as its field. */}
+              <span className="min-w-0 flex-1 wrap-anywhere">{o.label}</span>
               {!multiple && isSelected(o.value) && (
                 <Check aria-hidden className="size-4 shrink-0 text-primary" />
               )}
