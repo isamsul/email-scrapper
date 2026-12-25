@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from 'cn';
 import { Loader2, Search, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -74,7 +75,7 @@ export function FilterBar({ action, q, placeholder, hidden, children, clearHref,
       {Object.entries(hidden ?? {}).map(([k, v]) =>
         v ? <input key={k} type="hidden" name={k} value={v} /> : null,
       )}
-      <div className="relative min-w-48 flex-1">
+      <div className="relative min-w-36 flex-1 max-sm:basis-full">
         {pending ? (
           <Loader2
             aria-hidden
@@ -110,8 +111,12 @@ export function FilterBar({ action, q, placeholder, hidden, children, clearHref,
         Search
       </button>
       {filtered && clearHref && (
-        <Link href={clearHref as Route} className={buttonVariants({ variant: 'ghost' })}>
-          <X aria-hidden /> Clear
+        <Link
+          href={clearHref as Route}
+          title="Clear filters"
+          className={cn(buttonVariants({ variant: 'ghost' }), 'sm:max-xl:px-2.5')}
+        >
+          <X aria-hidden /> <span className="sm:max-xl:sr-only">Clear</span>
           <LinkPending />
         </Link>
       )}

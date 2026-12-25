@@ -27,7 +27,7 @@ export function EmailsFilters({ params, categories, lists }: EmailsFiltersProps)
     }));
   return (
     <>
-      <div className="w-48">
+      <div className="min-w-36 flex-1 sm:w-38 sm:flex-none lg:w-40 xl:w-52 2xl:w-60">
         <label htmlFor="categoryId" className="sr-only">
           Categories
         </label>
@@ -42,7 +42,7 @@ export function EmailsFilters({ params, categories, lists }: EmailsFiltersProps)
           options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
         />
       </div>
-      <div className="w-48">
+      <div className="min-w-36 flex-1 sm:w-38 sm:flex-none lg:w-40 xl:w-52 2xl:w-60">
         <label htmlFor="lists" className="sr-only">
           Lists
         </label>
@@ -57,10 +57,13 @@ export function EmailsFilters({ params, categories, lists }: EmailsFiltersProps)
           options={options}
         />
       </div>
-      <UploadDateFilter from={params.uploadedFrom} to={params.uploadedTo} />
-      <ExportStatusFilter value={params.exported} />
-      <UniqueSwitch on={params.unique !== '0'} />
-      <DomainFilter include={params.include} exclude={params.exclude} generic={params.generic === '1'} />
+      {/* Icons with tooltips keep the bar on one line; what is set shows highlighted and as a chip below. */}
+      <div className="flex items-center gap-1">
+        <UploadDateFilter compact from={params.uploadedFrom} to={params.uploadedTo} />
+        <ExportStatusFilter value={params.exported} />
+        <UniqueSwitch on={params.unique !== '0'} />
+        <DomainFilter include={params.include} exclude={params.exclude} generic={params.generic === '1'} />
+      </div>
     </>
   );
 }

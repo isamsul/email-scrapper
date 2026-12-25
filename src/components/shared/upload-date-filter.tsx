@@ -1,9 +1,10 @@
 'use client';
 
+import { cn } from 'cn';
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Disclosure } from '@/components/ui/disclosure';
+import { Disclosure, keepOnScreen } from '@/components/ui/disclosure';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useTimeZone } from '@/hooks/use-time-zone';
@@ -12,23 +13,31 @@ import { uploadDatesText } from '@/lib/date-range';
 interface UploadDateFilterProps {
   from?: string;
   to?: string;
+  /** Only the icon, marked while a date is set; the toolbar then names the days elsewhere (a chip). */
+  compact?: boolean;
 }
 
 /**
  * The upload date in a popover of a filter form: from one day, up to an optional last day. The days are the user's
  * own, so the browser's time zone travels with them. Apply submits the form (the popover closes with the click).
  */
-export function UploadDateFilter({ from, to }: UploadDateFilterProps) {
+export function UploadDateFilter({ from, to, compact }: UploadDateFilterProps) {
   const text = uploadDatesText({ uploadedFrom: from, uploadedTo: to });
+  const label = text ? `Upload date: ${text}` : 'Upload date';
   return (
     <Disclosure
       className="relative"
-      onToggle={(e) => keepOnScreen(e.currentTarget)}
-      summaryLabel={text ? `Upload date: ${text}` : 'Upload date'}
-      summaryClassName={`${buttonVariants({ variant: 'outline' })} list-none [&::-webkit-details-marker]:hidden cursor-pointer`}
+      onToggle={keepOnScreen}
+      summaryLabel={label}
+      tip={compact ? label : undefined}
+      summaryClassName={cn(
+        buttonVariants({ variant: 'outline', size: compact ? 'icon' : 'md' }),
+        'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+        compact && text && 'border-primary bg-info-soft text-primary',
+      )}
       summary={
         <>
-          <CalendarDays aria-hidden /> {text ? `Uploaded ${text}` : 'Upload date'}
+          <CalendarDays aria-hidden /> {!compact && (text ? `Uploaded ${text}` : 'Upload date')}
         </>
       }
     >
@@ -36,14 +45,6 @@ export function UploadDateFilter({ from, to }: UploadDateFilterProps) {
       <Fields key={`${from}|${to}`} from={from} to={to} />
     </Disclosure>
   );
-}
-
-/** Moves the popover left when it would end past the window, wherever the filter bar wrapped its button to. */
-function keepOnScreen(details: HTMLDetailsElement): void {
-  const box = details.querySelector<HTMLElement>(':scope > div');
-  if (!details.open || !box) return;
-  const room = document.documentElement.clientWidth - 16 - details.getBoundingClientRect().left;
-  box.style.left = `${Math.min(0, room - box.offsetWidth)}px`;
 }
 
 function Fields({ from: initialFrom = '', to: initialTo = '' }: UploadDateFilterProps) {

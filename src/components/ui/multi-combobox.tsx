@@ -34,6 +34,12 @@ interface MultiComboboxProps {
   'aria-describedby'?: string;
 }
 
+/** What the trigger says: the placeholder, the one chosen label, or "3 categories". */
+function summaryOf(values: string[], options: SelectOption<string>[], placeholder: string, noun: string) {
+  if (values.length > 1) return `${values.length} ${noun}`;
+  return options.find((o) => o.value === values[0])?.label ?? placeholder;
+}
+
 /**
  * A multi-select with a search field. Opening it focuses the search field; clicking an option or pressing Enter
  * toggles it and keeps the list open, Esc closes. The first row selects or deselects every option shown, so with a
@@ -69,12 +75,7 @@ export function MultiCombobox({
   const pickable = shown.filter((o) => !o.disabled).map((o) => o.value);
   const first = pickable.length > 1 ? SELECT_ALL : 0; // the first row the arrow keys reach
   const pickedShown = pickable.filter((v) => chosen.has(v)).length;
-  const summary =
-    values.length === 0
-      ? placeholder
-      : values.length === 1
-        ? (options.find((o) => o.value === values[0])?.label ?? placeholder)
-        : `${values.length} ${noun}`;
+  const summary = summaryOf(values, options, placeholder, noun);
 
   const close = useCallback((refocus = false) => {
     setOpen(false);
@@ -154,7 +155,9 @@ export function MultiCombobox({
         className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left')}
         {...aria}
       >
-        <span className="truncate">{summary}</span>
+        <span className="truncate" title={summary}>
+          {summary}
+        </span>
         <ChevronDown
           aria-hidden
           className={cn(

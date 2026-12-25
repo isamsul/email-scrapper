@@ -151,7 +151,8 @@ export function ComboboxPopup({
               )}
             >
               {multiple && <CheckSquare state={isSelected(o.value) ? 'on' : 'off'} />}
-              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+              {/* A long name wraps instead of being cut: the popup is only as wide as its field. */}
+              <span className="min-w-0 flex-1 wrap-anywhere">{o.label}</span>
               {!multiple && isSelected(o.value) && (
                 <Check aria-hidden className="size-4 shrink-0 text-primary" />
               )}

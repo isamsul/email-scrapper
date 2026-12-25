@@ -83,8 +83,9 @@ or `usePendingSignal(pending)` with the `useTransition` that wraps its `router.r
 
 ## Emails page pattern
 
-A filter bar (search, multi-selects, the upload date popover, the export status, a switch, a popover for domain
-endings), removable chips under it for the domain endings, the table, then pagination. All state is in the URL. The header's primary action opens a Modal
+A one-line filter bar (search, category and list multi-selects, then icon buttons with tooltips for upload date,
+export status, "Each email once" and domain endings), removable chips under it for what the icons hide, the table,
+then pagination. An icon whose filter is set is highlighted. All state is in the URL. The header's primary action opens a Modal
 that starts from the table's filters and shows a live summary (row count, file name) in its footer; its filter options
 (not the columns) also drive the table behind it after a short pause, so the table always shows what the file will
 have. With rows from several categories the dialog asks for one file per category (ZIP, the default) or a single file.

@@ -14,8 +14,8 @@ import { getCategories } from '@/modules/categories/categories.queries';
 import { AllEmailsTable } from '@/modules/exports/components/all-emails-table';
 import { EmailsFilters } from '@/modules/exports/components/emails-filters';
 import { ExportDialog } from '@/modules/exports/components/export-dialog';
-import { pickFilter, suffixList } from '@/modules/exports/components/export-params';
-import { FilterChips, type Chip } from '@/modules/exports/components/filter-chips';
+import { pickFilter } from '@/modules/exports/components/export-params';
+import { emailChips, FilterChips } from '@/modules/exports/components/filter-chips';
 import { getEmails, getListOptions } from '@/modules/exports/exports.queries';
 import { emailFilterSchema } from '@/modules/exports/exports.schema';
 
@@ -41,11 +41,6 @@ const ERRORS: Record<string, string> = {
   failed: 'The export could not be created. Try again.',
 };
 
-const endings = (csv?: string) =>
-  suffixList(csv)
-    .map((s) => `.${s}`)
-    .join(', ');
-
 export default async function EmailsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = flatParams(await searchParams);
   const limit = await readPageSize('emails', params, 50);
@@ -59,22 +54,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
   const meta = emails?.meta;
   const rows = emails?.data ?? [];
   const filtered = FILTERS.some((k) => params[k]);
-  const chips: Chip[] = [
-    ...(params.include
-      ? [{ label: `Only ${endings(params.include)}`, href: href({ include: undefined, page: undefined }) }]
-      : []),
-    ...(params.exclude
-      ? [
-          {
-            label: `Leave out ${endings(params.exclude)}`,
-            href: href({ exclude: undefined, page: undefined }),
-          },
-        ]
-      : []),
-    ...(params.generic === '1'
-      ? [{ label: 'Generic endings', href: href({ generic: undefined, page: undefined }) }]
-      : []),
-  ];
+  const chips = emailChips(params, href);
   const error = !valid ? 'invalid' : params.error;
   return (
     <FillPage>
@@ -99,7 +79,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
         <FilterBar
           action={PATH}
           q={params.q}
-          placeholder="Search by email, name or website"
+          placeholder="Search emails"
           hidden={{ sort: params.sort, order: params.order }}
           filtered={filtered}
           clearHref={href({
